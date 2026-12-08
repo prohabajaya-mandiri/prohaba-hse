@@ -6,10 +6,10 @@ import { CheckCircle2, Send } from 'lucide-react';
 import KtpCapture from '@/components/KtpCapture';
 import { formatDate } from '@/lib/dates';
 import { CATEGORIES, CATEGORY_LABELS, nikInfo } from '@/lib/domain/personnel';
-import { ageOn, EDUCATION_LEVELS, localTodayIso, mcuIso } from '@/lib/domain/registration';
+import { ageOn, EDUCATION_LEVELS, localTodayIso } from '@/lib/domain/registration';
 
 const EMPTY = {
-  name: '', nik: '', birthDate: '', education: '', startDate: '', category: '', position: '', siteId: '', phoneWa: '', ktpAddress: '',
+  name: '', nik: '', birthDate: '', education: '', startDate: '', mcuDate: '', category: '', position: '', siteId: '', phoneWa: '', ktpAddress: '',
   emergencyName: '', emergencyPhone: '', emergencyRelation: '', consent: false, website: '',
 };
 
@@ -80,7 +80,7 @@ export default function DaftarClient({ sites }) {
                 <div><dt>Nama</dt><dd>{done.name}</dd></div>
                 <div><dt>Tujuan site</dt><dd>{done.site}</dd></div>
                 <div><dt>Tanggal mulai kerja</dt><dd>{formatDate(done.startDate)}</dd></div>
-                <div><dt>Rencana MCU</dt><dd>{formatDate(done.mcuDate)}</dd></div>
+                <div><dt>Tanggal MCU</dt><dd>{done.mcuDate ? formatDate(done.mcuDate) : 'Dijadwalkan HSE'}</dd></div>
               </dl>
             )}
             <p className="muted">Jadwal & klinik MCU final akan dikonfirmasi HSE melalui WhatsApp.</p>
@@ -125,8 +125,8 @@ export default function DaftarClient({ sites }) {
                 </select>
               </div>
               <div className="form-group">
-                <label className="form-label required" htmlFor="r-position">Jabatan</label>
-                <input id="r-position" className="form-input" value={v.position} onChange={set('position')} required maxLength={100} placeholder="mis. Operator Excavator, Helper, Admin" />
+                <label className="form-label required" htmlFor="r-position">Jabatan/Keahlian</label>
+                <input id="r-position" className="form-input" value={v.position} onChange={set('position')} required maxLength={100} placeholder="mis. Operator Excavator, Welder, Mekanik, Admin" />
               </div>
               <div className="form-group">
                 <label className="form-label required" htmlFor="r-site">Tujuan site</label>
@@ -141,8 +141,8 @@ export default function DaftarClient({ sites }) {
                   <input id="r-start" type="date" className="form-input" value={start} onChange={set('startDate')} required />
                 </div>
                 <div className="form-group">
-                  <label className="form-label" htmlFor="r-mcu">Rencana MCU</label>
-                  <input id="r-mcu" className="form-input" value={start ? formatDate(mcuIso(start)) : ''} readOnly tabIndex={-1} />
+                  <label className="form-label" htmlFor="r-mcu">Tanggal MCU</label>
+                  <input id="r-mcu" type="date" className="form-input" value={v.mcuDate} onChange={set('mcuDate')} />
                 </div>
               </div>
               <div className="form-group">

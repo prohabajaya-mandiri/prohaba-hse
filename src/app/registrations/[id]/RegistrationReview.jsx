@@ -22,7 +22,7 @@ export default function RegistrationReview({ reg }) {
   const [result, setResult] = useState(null);
   const [v, setV] = useState({
     name: reg.name, category: reg.category, position: reg.position, siteId: reg.siteId, birthDate: iso(reg.birthDate),
-    education: reg.education ?? '', startDate: iso(reg.startDate), phoneWa: reg.phoneWa, mcuDate: iso(reg.mcuDate), clinic: reg.defaultClinic, note: '',
+    education: reg.education ?? '', startDate: iso(reg.startDate), phoneWa: reg.phoneWa, mcuDate: reg.mcuDate ? iso(reg.mcuDate) : mcuIso(iso(reg.startDate)), clinic: reg.defaultClinic, note: '',
   });
   const pending = reg.status === 'MENUNGGU' && !result;
   const blocked = reg.existing && !reg.existing.isFormer;
@@ -86,10 +86,10 @@ export default function RegistrationReview({ reg }) {
             {item('Jenis kelamin (dari NIK)', reg.gender === 'L' ? 'Laki-laki' : reg.gender === 'P' ? 'Perempuan' : null)}
             {item('Pendidikan', reg.education)}
             {item('Kategori', CATEGORY_LABELS[reg.category])}
-            {item('Jabatan', reg.position)}
+            {item('Jabatan/Keahlian', reg.position)}
             {item('Tujuan site', `${reg.site.code} — ${reg.site.name}`)}
             {item('Tanggal mulai kerja', formatDate(reg.startDate))}
-            {item('Rencana MCU', formatDate(reg.mcuDate))}
+            {item('Tanggal MCU', reg.mcuDate ? formatDate(reg.mcuDate) : 'Belum dipilih pegawai')}
             {item('No WhatsApp', reg.phoneWa)}
             {item('Alamat KTP', reg.ktpAddress)}
             {item('Kontak darurat', [reg.emergencyName, reg.emergencyRelation, reg.emergencyPhone].filter(Boolean).join(' · '))}
@@ -116,11 +116,11 @@ export default function RegistrationReview({ reg }) {
               { name: 'birthDate', label: 'Tanggal lahir', type: 'date', required: true },
               { name: 'education', label: 'Pendidikan', type: 'select', options: EDUCATION_LEVELS.map((e) => [e, e]) },
               { name: 'category', label: 'Kategori', type: 'select', options: CATEGORIES.map((c) => [c, CATEGORY_LABELS[c]]), required: true, noEmpty: true },
-              { name: 'position', label: 'Jabatan', required: true },
+              { name: 'position', label: 'Jabatan/Keahlian', required: true },
               { name: 'siteId', label: 'Site', type: 'select', options: reg.sites.map((s) => [s.id, `${s.code} — ${s.name}`]), required: true, noEmpty: true },
               { name: 'phoneWa', label: 'No WhatsApp', type: 'tel', required: true },
               { name: 'startDate', label: 'Tanggal mulai kerja', type: 'date', required: true, hint: 'Dasar masa kerja.' },
-              { name: 'mcuDate', label: 'Tanggal MCU', type: 'date', required: true, min: v.startDate, hint: `Default H+1 dari tanggal mulai kerja (${formatDate(mcuIso(v.startDate))}); geser bila klinik tutup.` },
+              { name: 'mcuDate', label: 'Tanggal MCU', type: 'date', required: true, hint: reg.mcuDate ? 'Isian awal = pilihan pegawai; geser bila klinik tutup.' : `Pegawai belum memilih; isian awal H+1 dari tanggal mulai kerja (${formatDate(mcuIso(v.startDate))}).` },
               { name: 'clinic', label: 'Klinik MCU', required: true, hint: 'Isian awal = klinik MCU Pre-Employment terakhir.' },
               { name: 'note', label: 'Catatan (opsional)', type: 'textarea', span: true },
             ]} />

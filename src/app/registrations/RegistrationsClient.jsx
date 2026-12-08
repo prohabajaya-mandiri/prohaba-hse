@@ -58,10 +58,10 @@ export default function RegistrationsClient({ data, link, qr }) {
             { key: 'number', label: 'No', render: (r) => <strong>{r.number}</strong> },
             { key: 'name', label: 'Nama', render: (r) => (<div><strong>{r.name}</strong><div className="muted">NIK {r.nik} · {r.age ?? '-'} th</div></div>) },
             { key: 'category', label: 'Kategori', render: (r) => labelOf(r.category) },
-            { key: 'position', label: 'Jabatan' },
+            { key: 'position', label: 'Jabatan/Keahlian' },
             { key: 'site', label: 'Tujuan', render: (r) => r.site.code },
             { key: 'start', label: 'Mulai kerja', render: (r) => formatDate(r.startDate) },
-            { key: 'mcu', label: 'Rencana MCU', render: (r) => formatDate(r.mcuDate) },
+            { key: 'mcu', label: 'Tanggal MCU', render: (r) => (r.mcuDate ? formatDate(r.mcuDate) : '-') },
             pending
               ? { key: 'since', label: 'Masuk', render: (r) => new Date(r.createdAt).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' }) }
               : { key: 'decided', label: 'Diputuskan', render: (r) => (<div><Badge value={r.status} /><div className="muted">{r.decidedByName} · {formatDate(r.decidedAt)}</div></div>) },
