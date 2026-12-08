@@ -1472,7 +1472,7 @@ model Registration {
   emergencyRelation String?
   ktpFileId         String? // FileObject KTP (terenkripsi), dipindah ke personel saat disetujui
   startDate         DateTime  @map("arrivalDate") // tanggal mulai kerja (default hari pengisian); kolom lama dipakai ulang
-  mcuDate           DateTime // rencana MCU, default H+1 dari tanggal mulai kerja
+  mcuDate           DateTime? // tanggal MCU pilihan pegawai (opsional); ditetapkan verifikator saat menyetujui
   consentAt         DateTime // persetujuan pemrosesan data pribadi
   personnelId       String? // personel hasil persetujuan
   decidedById       String?

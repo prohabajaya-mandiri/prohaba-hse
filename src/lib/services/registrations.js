@@ -15,7 +15,7 @@ import { siteExists } from './common.js';
 // Hanya HO HSE & HRD yang memverifikasi (selaras MODULES.registrations di access.js).
 export const APPROVER_ROLES = ['HO_HSE', 'HRD'];
 const PUBLIC_ACTOR = { id: null, name: 'Formulir pendaftaran publik' };
-const PUBLIC_FIELDS = ['name', 'nik', 'birthDate', 'education', 'startDate', 'category', 'position', 'siteId', 'phoneWa', 'ktpAddress', 'emergencyName', 'emergencyPhone', 'emergencyRelation', 'consent', 'website'];
+const PUBLIC_FIELDS = ['name', 'nik', 'birthDate', 'education', 'startDate', 'mcuDate', 'category', 'position', 'siteId', 'phoneWa', 'ktpAddress', 'emergencyName', 'emergencyPhone', 'emergencyRelation', 'consent', 'website'];
 
 // ─── Form publik ────────────────────────────────────────────────────────────
 export function publicSites() {
@@ -43,6 +43,14 @@ function parseStartDate(value) {
   return d;
 }
 
+/** Tanggal MCU pilihan pegawai: opsional; bila diisi harus dalam rentang wajar dari hari ini. */
+function parseMcuDate(value) {
+  if (value === undefined || value === null || String(value).trim() === '') return null;
+  const d = date(value, 'Tanggal MCU');
+  ensure(startDateInWindow(d, today()), `Tanggal MCU maksimal ${START_WINDOW.pastDays} hari lalu atau ${START_WINDOW.futureDays} hari ke depan.`);
+  return d;
+}
+
 function parsePublic(values) {
   object(values, PUBLIC_FIELDS);
   const nik = parseNik(values.nik);
@@ -52,6 +60,7 @@ function parsePublic(values) {
   const category = normalizeCategory(values.category);
   ensure(CATEGORIES.includes(category), 'Kategori wajib dipilih.');
   const startDate = parseStartDate(values.startDate);
+  const mcuDate = parseMcuDate(values.mcuDate);
   const phoneWa = text(values.phoneWa, 'No WhatsApp', 30);
   ensure(phoneWa.replace(/\D/g, '').length >= 9, 'No WhatsApp tidak valid.');
   const emergencyPhone = text(values.emergencyPhone, 'No HP kontak darurat', 30);
@@ -63,9 +72,10 @@ function parsePublic(values) {
     gender: nikInfo(nik)?.gender ?? null,
     education: choice(values.education, EDUCATION_LEVELS, 'Pendidikan'),
     startDate,
+    mcuDate,
     name: text(values.name, 'Nama lengkap', 150),
     category,
-    position: text(values.position, 'Jabatan', 100),
+    position: text(values.position, 'Jabatan/Keahlian', 100),
     siteId: parseId(values.siteId, 'Tujuan site'),
     phoneWa,
     ktpAddress: text(values.ktpAddress, 'Alamat KTP', 500),
@@ -92,7 +102,7 @@ export async function submitRegistration(form, { ip = 'local', now = new Date() 
   ensure(site?.isActive, 'Tujuan site tidak valid.');
 
   const start = iso(v.startDate);
-  const mcu = mcuIso(start);
+  const mcu = v.mcuDate ? iso(v.mcuDate) : null;
   const stored = await storeFile(upload, { sensitivity: 'KTP', entityType: 'REGISTRATION', siteId: site.id, label: 'KTP', uploadedBy: 'PUBLIC' });
   return prisma.$transaction(async (tx) => {
     const number = await nextNumber(tx, 'registration', 'REG-', 6);
@@ -102,7 +112,7 @@ export async function submitRegistration(form, { ip = 'local', now = new Date() 
         number, name: v.name, nikHash, nikEnc: encrypt(v.nik), nikLast4: v.nik.slice(-4), birthDate: v.birthDate, gender: v.gender, education: v.education,
         category: v.category, position: v.position, siteId: site.id, phoneWa: v.phoneWa, ktpAddressEnc: encrypt(v.ktpAddress),
         emergencyName: v.emergencyName, emergencyPhone: v.emergencyPhone, emergencyRelation: v.emergencyRelation,
-        ktpFileId: file.id, startDate: v.startDate, mcuDate: new Date(mcu + 'T00:00:00Z'), consentAt: now,
+        ktpFileId: file.id, startDate: v.startDate, mcuDate: v.mcuDate, consentAt: now,
       },
     });
     await tx.fileObject.update({ where: { id: file.id }, data: { entityId: reg.id } });
@@ -208,8 +218,9 @@ export async function approveRegistration(user, id, body) {
     ktpAddress: decrypt(reg.ktpAddressEnc),
     startDate: start,
   }, null, { user });
-  const mcuDate = date(body.mcuDate ?? iso(reg.mcuDate), 'Tanggal MCU');
-  ensure(mcuDate >= startDate, 'Tanggal MCU tidak boleh sebelum tanggal mulai kerja.');
+  // Tanggal MCU wajib saat menyetujui: pilihan pegawai bila ada, selain itu H+1 dari tanggal mulai kerja.
+  // MCU boleh sebelum tanggal mulai kerja (pre-employment).
+  const mcuDate = date(body.mcuDate ?? (reg.mcuDate ? iso(reg.mcuDate) : mcuIso(start)), 'Tanggal MCU');
   const clinic = text(body.clinic, 'Klinik MCU', 150);
   const note = text(body.note, 'Catatan', 500, true);
 
@@ -246,12 +257,12 @@ export async function approveRegistration(user, id, body) {
       await tx.fileObject.update({ where: { id: reg.ktpFileId }, data: { entityType: 'PERSONNEL', entityId: person.id, siteId } });
       await tx.personnel.update({ where: { id: person.id }, data: { ktpFileId: reg.ktpFileId } });
     }
-    // Hari mulai kerja = screening, MCU sesuai rencana (default H+1, selaras durasi standar mcu.durations).
+    // Hari mulai kerja = screening bila MCU sesudahnya; MCU sebelum mulai kerja tanpa tanggal screening.
     await tx.mcuRecord.updateMany({ where: { personnelId: person.id, isLatest: true }, data: { isLatest: false } });
     const mcu = await tx.mcuRecord.create({
-      data: { personnelId: person.id, siteId, type: 'PRE_EMPLOYMENT', clinic, stage: 'SCREENING', screeningDate: startDate, mcuDate, result: 'PENDING', isLatest: true, createdBy: user.id },
+      data: { personnelId: person.id, siteId, type: 'PRE_EMPLOYMENT', clinic, stage: 'SCREENING', screeningDate: mcuDate >= startDate ? startDate : null, mcuDate, result: 'PENDING', isLatest: true, createdBy: user.id },
     });
-    await tx.registration.update({ where: { id }, data: { personnelId: person.id, startDate, education } });
+    await tx.registration.update({ where: { id }, data: { personnelId: person.id, startDate, education, mcuDate } });
     await tx.notification.updateMany({ where: { dedupeKey: `registration:${id}`, readAt: null }, data: { readAt: now } });
     await logApproval(tx, user, { entityType: 'REGISTRATION', entityId: id, step: 'APPROVE', decision: existing ? 'DISETUJUI (profil lama diaktifkan)' : 'DISETUJUI', note });
     await audit(tx, user, {
