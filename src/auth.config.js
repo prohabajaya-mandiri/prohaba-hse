@@ -20,6 +20,7 @@ export const authConfig = {
         session.user.operatorName = token.operatorName ?? null;
         session.user.avatarFileId = token.avatarFileId ?? null;
         session.user.themeColor = token.themeColor ?? null;
+        session.user.disabledMenus = token.disabledMenus ?? [];
       }
       return session;
     },

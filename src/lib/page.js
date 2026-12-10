@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { auth } from '@/lib/auth';
-import { canAccess, siteScope } from '@/lib/access';
+import { canAccess, menuClosed, siteScope } from '@/lib/access';
 import { prisma } from '@/lib/prisma';
 
 // Guard halaman server: login + izin modul. Mengembalikan user sesi.
@@ -8,6 +8,7 @@ export async function requirePage(path) {
   const session = await auth();
   if (!session?.user) redirect('/login');
   if (!canAccess(session.user.role, path)) redirect('/dashboard');
+  if (menuClosed(session.user, path)) redirect('/dashboard?menu=nonaktif');
   return session.user;
 }
 

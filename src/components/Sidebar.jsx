@@ -5,78 +5,12 @@ import Image from 'next/image';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { signOut } from 'next-auth/react';
-import {
-  LifeBuoy,
-  MessageSquareWarning,
-  LayoutDashboard, Bell, CheckSquare, Users, ArrowLeftRight, CalendarDays, Plane,
-  HeartPulse, BadgeCheck, GraduationCap, Activity, FileText, Siren, FolderLock,
-  Wallet, MapPin, UserCog, SlidersHorizontal, History, LogOut, X, ChevronDown, UserPlus, ClipboardCheck, FileCheck2,
-  TriangleAlert, ClipboardList, ListChecks, UserCheck,
-} from 'lucide-react';
+import { MessageSquareWarning, LogOut, X, ChevronDown } from 'lucide-react';
 import { useDialog } from './DialogProvider';
+import { NAV_ITEMS } from './nav-items';
 import UserAvatar from './UserAvatar';
-import { canAccess, ROLE_LABELS } from '@/lib/access';
+import { canAccess, moduleOf, ROLE_LABELS } from '@/lib/access';
 import { MODULE_TABS, currentTab, tabsFor } from '@/lib/module-tabs';
-
-const NAV_ITEMS = [
-  {
-    section: 'Utama',
-    items: [
-      { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-      { href: '/notifications', label: 'Notifikasi', icon: Bell },
-      { href: '/approvals', label: 'Persetujuan', icon: CheckSquare },
-      { href: '/help', label: 'Pusat Bantuan & Komunikasi', icon: LifeBuoy },
-    ],
-  },
-  {
-    section: 'Personel',
-    items: [
-      { href: '/personnel', label: 'Master Data Karyawan', icon: Users },
-      { href: '/registrations', label: 'Pendaftaran Baru', icon: UserPlus },
-      { href: '/placements', label: 'Penempatan & Mutasi', icon: ArrowLeftRight },
-      { href: '/roster', label: 'Roster & Cuti', icon: CalendarDays },
-      { href: '/mobilization', label: 'Mobilisasi', icon: Plane },
-    ],
-  },
-  {
-    section: 'Kesehatan & Izin',
-    items: [
-      { href: '/mcu', label: 'Medical Check Up', icon: HeartPulse },
-      { href: '/permits', label: 'Permit to Work', icon: BadgeCheck },
-      { href: '/training', label: 'Training & Kompetensi', icon: GraduationCap },
-    ],
-  },
-  {
-    section: 'HSE',
-    items: [
-      { href: '/performance', label: 'HSE Performance', icon: Activity },
-      { href: '/reports', label: 'Laporan HSE Site', icon: FileText },
-      { href: '/fit-to-work', label: 'Fit to Work (P5M)', icon: UserCheck },
-      { href: '/hazards', label: 'Hazard Report', icon: TriangleAlert },
-      { href: '/inspections', label: 'Inspeksi & P2H', icon: ClipboardList },
-      { href: '/actions', label: 'Tindakan Korektif', icon: ListChecks },
-      { href: '/incidents', label: 'Insiden', icon: Siren },
-      { href: '/documents', label: 'Dokumen HSE', icon: FolderLock },
-      { href: '/csms', label: 'CSMS', icon: ClipboardCheck },
-      { href: '/work-permits', label: 'Izin Kerja Khusus', icon: FileCheck2 },
-    ],
-  },
-  {
-    section: 'Manajemen',
-    items: [{ href: '/hrd', label: 'Monitoring HRD', icon: Wallet }],
-  },
-  {
-    section: 'Sistem',
-    support: true,
-    items: [
-      { href: '/sites', label: 'Site & Proyek', icon: MapPin },
-      { href: '/users', label: 'Pengguna', icon: UserCog },
-      { href: '/settings', label: 'Parameter', icon: SlidersHorizontal },
-      { href: '/audit-log', label: 'Audit Log', icon: History },
-    ],
-  },
-];
-
 
 const isActiveHref = (pathname, href) => pathname === href || pathname.startsWith(href + '/');
 
@@ -164,7 +98,7 @@ export default function Sidebar({ user, isOpen, setIsOpen, onSupport }) {
         onClickCapture={rememberClick}
       >
         {NAV_ITEMS.map((section) => {
-          const visible = section.items.filter((item) => canAccess(role, item.href));
+          const visible = section.items.filter((item) => canAccess(role, item.href) && !user.disabledMenus?.includes(moduleOf(item.href)));
           if (!visible.length && !section.support) return null;
           return (
             <div key={section.section} className="nav-section">

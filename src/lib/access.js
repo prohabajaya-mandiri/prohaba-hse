@@ -52,12 +52,26 @@ export const MODULES = {
   'fit-to-work': { read: ['HO_HSE', 'HSE_SITE', 'PJO', 'PM', 'DIREKSI'], write: ['HO_HSE', 'HSE_SITE', 'PJO', 'PM'] },
   settings: { read: ['HO_HSE', 'DIREKSI', 'HRD'], write: ['HO_HSE'] },
   users: { read: ['HO_HSE'], write: ['HO_HSE'] },
+  menus: { read: ['HO_HSE'], write: ['HO_HSE'] },
   'audit-log': { read: ['HO_HSE', 'DIREKSI'] },
 };
 
 export function moduleOf(pathname) {
   const parts = pathname.split('/').filter(Boolean);
   return parts[0] === 'api' ? parts[1] : parts[0];
+}
+
+// Menu inti & administrasi tidak dapat dinonaktifkan; Monitoring HRD bukan kewenangan HO HSE.
+const FIXED_MENUS = ['dashboard', 'account', 'notifications', 'approvals', 'help', 'support', 'files', 'hrd', 'users', 'menus', 'settings', 'audit-log'];
+export const canToggleMenu = (key) => Object.hasOwn(MODULES, key) && !FIXED_MENUS.includes(key);
+
+/**
+ * Menu yang dinonaktifkan HO HSE: halaman dan perubahan datanya ditutup untuk peran lain. Pembacaan lewat API
+ * tetap terbuka karena dipakai menu lain (mis. pemilih personel). HO HSE tetap dapat membukanya dari Atur Menu.
+ */
+export function menuClosed(user, pathname, method = 'GET') {
+  if (user.role === 'HO_HSE' || !user.disabledMenus?.includes(moduleOf(pathname))) return false;
+  return !pathname.startsWith('/api/') || !['GET', 'HEAD', 'OPTIONS'].includes(method);
 }
 
 export function canAccess(role, pathname, method = 'GET') {

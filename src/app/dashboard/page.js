@@ -16,6 +16,7 @@ export default async function DashboardPage({ searchParams }) {
   const subtitle = `${ROLE_LABELS[user.role]} · ${allSites ? 'seluruh site' : sites.map((s) => s.code).join(', ') || 'tanpa site'}`;
   return (
     <AppLayout title={allSites ? 'Dashboard Head Office' : 'Dashboard Site'} subtitle={subtitle} user={user}>
+      {q.menu === 'nonaktif' && <div className="notice" role="status" style={{ marginBottom: 16 }}>Menu yang Anda buka sedang dinonaktifkan oleh HO HSE.</div>}
       <DashboardClient sites={sites} data={data} userName={user.operatorName || user.name} scope={subtitle} />
     </AppLayout>
   );

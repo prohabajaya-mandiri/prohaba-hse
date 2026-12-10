@@ -14,6 +14,7 @@ export async function loadSessionUser(db, id, operatorId) {
     const regional = await db.site.findMany({ where: { region: user.region }, select: { id: true } });
     regional.forEach((s) => siteIds.add(s.id));
   }
+  const menus = await db.setting.findUnique({ where: { key: 'menu.disabled' }, select: { value: true } });
   let operator = null;
   if (user.isShared && operatorId) {
     operator = await db.operator.findFirst({ where: { id: operatorId, userId: id, isActive: true }, select: { id: true, name: true } });
@@ -21,6 +22,7 @@ export async function loadSessionUser(db, id, operatorId) {
   return {
     ...user,
     siteIds: [...siteIds],
+    disabledMenus: menus?.value ?? [],
     operatorId: operator?.id ?? null,
     operatorName: operator?.name ?? null,
   };

@@ -32,6 +32,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         operatorName: current.operatorName,
         avatarFileId: current.avatarFileId,
         themeColor: current.themeColor,
+        disabledMenus: current.disabledMenus,
       };
     },
   },

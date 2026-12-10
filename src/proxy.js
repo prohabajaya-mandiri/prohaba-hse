@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/auth';
-import { canAccess } from '@/lib/access';
+import { canAccess, menuClosed } from '@/lib/access';
 
 export default auth((req) => {
   const pathname = req.nextUrl.pathname;
@@ -12,6 +12,7 @@ export default auth((req) => {
   }
   if (!req.auth?.user) return NextResponse.redirect(new URL('/login', req.url));
   if (!canAccess(req.auth.user.role, pathname)) return NextResponse.redirect(new URL('/dashboard', req.url));
+  if (menuClosed(req.auth.user, pathname)) return NextResponse.redirect(new URL('/dashboard?menu=nonaktif', req.url));
   return NextResponse.next();
 });
 export const config = {
