@@ -1,6 +1,6 @@
 // NRP (Nomor Registrasi Personel) hanya dipakai site Tabang.
 // Pola: 1 (staff) atau 2 (selain staff) + tanggal datang DDMMYY + nomor urut harian mulai 00, mis. 210122600.
-const NRP_SITES = ['TBG'];
+export const NRP_SITES = ['TBG'];
 export const usesNrp = (siteCode) => NRP_SITES.includes(siteCode);
 
 export function nrpPrefix(category, arrival) {

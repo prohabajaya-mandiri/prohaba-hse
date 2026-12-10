@@ -112,14 +112,26 @@ export default function Sidebar({ user, isOpen, setIsOpen, onSupport }) {
               {visible.map((item) => {
                 const active = item.href === activeHref;
                 const Icon = item.icon;
-                const subs = tabsFor(item.href, role);
+                const subs = item.href === '/personnel' && !user.workforce ? [] : tabsFor(item.href, role);
                 const config = MODULE_TABS[item.href];
                 const open = subs.length > 0 && (expanded[item.href] ?? active);
                 const activeSub = active && config ? currentTab(item.href, searchParams.get(config.param), role) : null;
                 const subId = `nav-sub${item.href.replace(/\//g, '-')}`;
                 return (
                   <div key={item.href} className={`nav-group ${open ? 'open' : ''}`}>
-                    {subs.length > 0 ? (
+                    {subs.length > 0 && config.root ? (
+                      <Link
+                        href={item.href}
+                        className={`nav-item has-sub nav-root ${active ? 'active' : ''} ${active && !activeSub ? 'selected' : ''}`}
+                        aria-current={active && !activeSub ? 'page' : undefined}
+                        aria-expanded={open}
+                        onClick={() => { setExpanded((e) => ({ ...e, [item.href]: active && !activeSub ? !open : true })); setIsOpen?.(false); }}
+                      >
+                        <Icon className="nav-icon" aria-hidden />
+                        <span className="nav-label">{item.label}</span>
+                        <ChevronDown className="nav-caret" aria-hidden />
+                      </Link>
+                    ) : subs.length > 0 ? (
                       // Seluruh baris modul menjadi tombol buka/tutup; navigasi
                       // ke halaman modul lewat sub-menunya.
                       <button

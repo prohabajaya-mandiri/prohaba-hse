@@ -6,8 +6,10 @@ import { categoriesFor, categoryAllowed, identityMayFollow, mapImportRow, normal
 import { assignNrp } from '../src/lib/services/nrp.js';
 
 const fakeTx = (people) => {
-  const seq = {};
+  const seq = {}, groups = {};
   return {
+    permitMonitor: { upsert: async ({ where, create }) => { groups[where.personnelId] ??= create.group; } },
+    groups,
     sequence: { upsert: async ({ where: { key } }) => ({ value: (seq[key] = (seq[key] ?? 0) + 1) }) },
     personnel: {
       findUnique: async ({ where }) => people.find((p) => (where.id ? p.id === where.id : p.nrp === where.nrp)) ?? null,

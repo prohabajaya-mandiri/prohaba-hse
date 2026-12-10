@@ -253,9 +253,52 @@ model Personnel {
   salaries     Salary[]
   recommendations HrRecommendation[]
   incidentVictims IncidentVictim[]
+  permitMonitor PermitMonitor?
 
   @@index([currentSiteId, category, workStatus])
   @@index([name])
+}
+
+// Pantauan proses permit site Tabang, kolomnya mengikuti spreadsheet STAFF / MANPOWER / CALON (domain/permit-monitor.js).
+model PermitMonitor {
+  personnelId     String    @id
+  group           String // STAFF | MANPOWER | CALON
+  sortOrder       Int? // urutan baris di spreadsheet
+  crew            String? // mandor / jenis harian
+  formRow         String?
+  inductionUrl    String?
+  inductionDate   DateTime?
+  condition       String? // Normal | FIT | FIT WITH NOTE | UNFIT
+  permitState     String? // PERMIT AKTIF | PERPANJANGAN | NEW HIRE
+  far92           Boolean   @default(false)
+  sks             Boolean   @default(false)
+  induction       Boolean   @default(false)
+  waiting         Boolean   @default(false)
+  released        Boolean   @default(false)
+  permitEnd       DateTime?
+  submission      String? // FOLLOW UP | WAITING PERMIT | PERMIT RILIS
+  location        String? // ONSITE | OFFSITE (calon)
+  mcuDone         Boolean   @default(false)
+  mcuSubmitted    Boolean   @default(false)
+  mcuState        String?
+  followUp        Boolean   @default(false)
+  fuSubmitted     Boolean   @default(false)
+  remark          String?
+  far92Date       DateTime?
+  sksDate         DateTime?
+  releasedDate    DateTime?
+  renewalAt       DateTime? // perpanjangan sedang berjalan sejak tanggal ini
+  history         Json      @default("[]") // siklus permit yang sudah lewat
+  archiveReason   String? // UNFIT | RESIGN | PHK | OUT | UNFIT_OUT | NONAKTIF
+  archivedAt      DateTime? // tanggal keluar; boleh menyusul
+  archiveNote     String?
+  progressNoteEnc String? // catatan dapat memuat data medis (terenkripsi)
+  checkNoteEnc    String?
+  updatedBy       String?
+  updatedAt       DateTime  @updatedAt
+  personnel       Personnel @relation(fields: [personnelId], references: [id], onDelete: Cascade)
+
+  @@index([group, sortOrder])
 }
 
 // File privat (Supabase Storage / lokal). File sensitif dienkripsi sebelum disimpan.

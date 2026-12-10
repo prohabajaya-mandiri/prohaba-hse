@@ -36,7 +36,7 @@ export default function PersonnelClient({ sites, rows, total, page, canEdit, can
         <DataTable
           rows={rows}
           empty="Belum ada personel sesuai filter."
-          onRowClick={(p) => router.push('/personnel/' + p.id)}
+          onRowClick={(p) => router.push(`/personnel/${p.id}?dari=${encodeURIComponent(window.location.search.slice(1) || 'tab=lengkap')}`)}
           columns={[
             { key: 'name', label: 'Nama', render: (p) => (<div><strong>{p.name}</strong><div className="muted">{p.nip ? `NIP ${p.nip}` : 'NIP belum diisi'}{p.nrp ? ` · NRP ${p.nrp}` : ''} · {p.nikLast4 ? `NIK ${p.nik}` : <span className="text-red">NIK belum diisi</span>}</div></div>) },
             { key: 'category', label: 'Kategori', render: (p) => (<div>{labelOf(p.category)}{p.boronganType && <div className="muted">{p.boronganType}</div>}</div>) },

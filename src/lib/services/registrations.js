@@ -249,6 +249,9 @@ export async function approveRegistration(user, id, body) {
           foremanId: null,
         },
       });
+      // Kembali sebagai calon: tahapan lama dikosongkan dan penempatan yang belum ditutup diakhiri.
+      await tx.placement.updateMany({ where: { personnelId: existing.id, status: 'ACTIVE' }, data: { status: 'ENDED', endDate: v.startDate, endReason: 'LAINNYA' } });
+      await tx.permitMonitor.deleteMany({ where: { personnelId: existing.id } });
     } else {
       const code = await nextNumber(tx, 'personnel', 'PJM-', 6);
       person = await tx.personnel.create({

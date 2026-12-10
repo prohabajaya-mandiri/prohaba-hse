@@ -2,10 +2,12 @@ import { prisma } from '../prisma.js';
 import { canSeeSensitive, siteFilter } from '../access.js';
 import { audit, diff } from '../audit.js';
 import { decrypt, encrypt } from '../crypto.js';
-import { addDays, today } from '../dates.js';
+import { addDays, iso, today } from '../dates.js';
 import { annualValidUntil, dueState, firstStage, FU_DOCTOR_SLOTS, FU_DOCTORS, MCU_RESULTS, MCU_STAGE_LABELS, MCU_STAGES, MCU_TYPES, nextStage, planMcu, reachedFields, stepFields } from '../domain/mcu.js';
+import { usesNrp } from '../domain/nrp.js';
 import { getSettings } from '../settings.js';
 import { choice, ensure, id, object, optionalDate, optionalId, optionalNumber, text } from '../validation.js';
+import { syncHealth } from './archive.js';
 import { attachFiles, detachFiles, filesOf, groupBy, pendingPersonnel, purgeObjects, requireDelete, requireSite, scopedPersonnel } from './common.js';
 
 export async function mcuSettings() {
@@ -41,7 +43,8 @@ function parseStep(body, keys, merged, cfg, { required = [] } = {}) {
   if (keys.includes('result')) {
     // Hasil dari feedback Paramedic Site. Jatuh tempo annual mengikuti tanggal MCU; batas FU dihitung dari feedback.
     if (r.result === 'FIT' && !v.validUntil) v.validUntil = annualValidUntil(r.mcuDate, cfg.annualMonths);
-    if (r.result === 'FOLLOW_UP' && !v.fuDueDate) v.fuDueDate = addDays(r.feedbackDate ?? r.resultDate ?? r.mcuDate, cfg.durations.followUp);
+    const base = r.feedbackDate ?? r.resultDate ?? r.mcuDate;
+    if (r.result === 'FOLLOW_UP' && !v.fuDueDate && base) v.fuDueDate = addDays(base, cfg.durations.followUp);
     if (r.result !== 'FIT') v.validUntil = null;
     if (r.result !== 'FOLLOW_UP') v.fuDueDate = null;
     if (r.result === 'FOLLOW_UP') ensure(v.fuDoctors?.length, 'Pilih minimal satu dokter rujukan Follow Up.');
@@ -58,6 +61,9 @@ function parseDoctors(raw) {
   ensure(new Set(list).size === list.length, 'Dokter Follow Up tidak boleh dipilih dua kali.');
   return list;
 }
+
+/** Site Tabang: tanggal tahapan boleh menyusul. */
+const datesFollow = async (siteId) => Boolean(siteId) && usesNrp((await prisma.site.findUnique({ where: { id: siteId }, select: { code: true } }))?.code);
 
 const notFuture = (d, label) => ensure(!d || d <= today(), `${label} tidak boleh setelah hari ini.`);
 
@@ -113,7 +119,8 @@ export async function createMcu(user, body, files) {
   const type = choice(body.type, MCU_TYPES, 'Jenis MCU');
   const stage = firstStage(type);
   const dateKey = stage === 'SCREENING' ? 'screeningDate' : 'mcuDate';
-  const { v } = parseStep(body, ['clinic', 'cost', dateKey], {}, cfg, { required: [dateKey] });
+  const follow = await datesFollow(siteId);
+  const { v } = parseStep(body, ['clinic', 'cost', dateKey], {}, cfg, { required: follow ? [] : [dateKey] });
   if (dateKey === 'mcuDate') notFuture(v.mcuDate, 'Tanggal MCU');
   Object.assign(v, { type, stage, result: 'PENDING' });
   const parentId = optionalId(body.parentId, 'MCU asal');
@@ -129,7 +136,7 @@ export async function createMcu(user, body, files) {
     // Status MCU/permit ikut umpan sinkronisasi ERP (/personnel/changes), yang berkursor updatedAt personel.
     await tx.personnel.update({ where: { id: person.id }, data: { updatedAt: new Date() } });
     await audit(tx, user, { action: 'CREATE', module: 'mcu', recordId: row.id, siteId, after: { person: person.code, ...v } });
-    return { ...row, personnel: { name: person.name } };
+    return { ...row, personnel: { name: person.name }, datesFollow: follow };
   }, { timeout: 20000 });
 }
 
@@ -144,9 +151,10 @@ export async function advanceMcu(user, mcuId, body, files) {
   ensure(to, 'MCU ini sudah selesai.', 409);
   ensure(body.stage === to, `Tahap berikutnya adalah ${MCU_STAGE_LABELS[to]}. Muat ulang halaman lalu coba lagi.`, 409);
   const keys = stepFields(existing.stage, to);
+  const follow = await datesFollow(existing.siteId);
   object(body, ['stage', ...keys]);
   const cfg = await mcuSettings();
-  const required = keys.filter((k) => ['mcuDate', 'resultDate', 'submitDate', 'feedbackDate', 'result'].includes(k));
+  const required = keys.filter((k) => k === 'result' || (!follow && ['mcuDate', 'resultDate', 'submitDate', 'feedbackDate'].includes(k)));
   const { v, notes } = parseStep(body, keys, existing, cfg, { required });
   for (const k of ['mcuDate', 'resultDate', 'submitDate', 'feedbackDate']) if (v[k]) notFuture(v[k], DATE_LABELS[k]);
   return prisma.$transaction(async (tx) => {
@@ -155,6 +163,7 @@ export async function advanceMcu(user, mcuId, body, files) {
     await tx.personnel.update({ where: { id: existing.personnelId }, data: { updatedAt: new Date() } });
     await attachFiles(tx, user, files, { entityType: 'MCU', entityId: row.id, siteId: existing.siteId, sensitivity: 'MEDICAL' });
     await audit(tx, user, { action: 'UPDATE', module: 'mcu', recordId: mcuId, siteId: existing.siteId, ...diff(existing, data), note: `Tahap ${MCU_STAGE_LABELS[existing.stage]} → ${MCU_STAGE_LABELS[to]}` });
+    if (v.result && existing.isLatest) await syncHealth(tx, user, existing.personnelId, v.result);
     return row;
   }, { timeout: 20000 });
 }
@@ -173,8 +182,9 @@ export async function deleteMcu(user, mcuId) {
     await tx.permit.updateMany({ where: { mcuId }, data: { mcuId: null } });
     await tx.mcuRecord.delete({ where: { id: mcuId } });
     if (existing.isLatest) {
-      const prev = await tx.mcuRecord.findFirst({ where: { personnelId: existing.personnelId }, orderBy: { createdAt: 'desc' }, select: { id: true } });
+      const prev = await tx.mcuRecord.findFirst({ where: { personnelId: existing.personnelId }, orderBy: { createdAt: 'desc' }, select: { id: true, result: true } });
       if (prev) await tx.mcuRecord.update({ where: { id: prev.id }, data: { isLatest: true } });
+      if (existing.result !== 'PENDING') await syncHealth(tx, user, existing.personnelId, prev?.result ?? null);
     }
     await tx.personnel.update({ where: { id: existing.personnelId }, data: { updatedAt: new Date() } });
     await audit(tx, user, { action: 'DELETE', module: 'mcu', recordId: mcuId, siteId: existing.siteId, before, note: `Hapus MCU ${existing.type} (${existing.stage})` });
@@ -193,8 +203,9 @@ export async function updateMcu(user, mcuId, body, files) {
   delete body.personnelId;
   const keys = reachedFields(existing.stage);
   object(body, keys);
-  const required = keys.filter((k) => ['mcuDate', 'resultDate', 'submitDate', 'feedbackDate', 'result'].includes(k));
-  if (existing.stage === 'SCREENING' || existing.screeningDate) required.push('screeningDate');
+  const follow = await datesFollow(existing.siteId);
+  const required = keys.filter((k) => k === 'result' || (!follow && ['mcuDate', 'resultDate', 'submitDate', 'feedbackDate'].includes(k)));
+  if (!follow && (existing.stage === 'SCREENING' || existing.screeningDate)) required.push('screeningDate');
   const { v, notes } = parseStep(body, keys, existing, cfg, { required });
   return prisma.$transaction(async (tx) => {
     const data = { ...v, ...(notes !== undefined && canSeeSensitive(user, 'MEDICAL', existing.siteId) ? { notesEnc: encrypt(notes) } : {}) };
@@ -205,6 +216,42 @@ export async function updateMcu(user, mcuId, body, files) {
     const d = diff(existing, data);
     // HSE Site dapat memperbarui MCU tanpa approval HO; seluruh perubahan wajib tercatat.
     if (d.changed || files?.length) await audit(tx, user, { action: 'UPDATE', module: 'mcu', recordId: mcuId, siteId: existing.siteId, ...d });
+    if (v.result && v.result !== existing.result && existing.isLatest) await syncHealth(tx, user, existing.personnelId, v.result);
     return row;
+  }, { timeout: 20000 });
+}
+
+/**
+ * Isi hasil MCU langsung dari Master Data Tabang. Tersimpan sebagai catatan menu MCU, jadi cukup diisi sekali:
+ * MCU yang sedang berjalan diselesaikan, hasil setelah Follow Up menjadi catatan lanjutan, selain itu dibuat MCU baru.
+ * Untuk calon yang sudah FIT, isian ulang dianggap koreksi.
+ */
+export async function recordMcuResult(user, personnelId, body, candidate) {
+  object(body, ['result', 'mcuDate', 'resultDate', 'fuDoctors', 'fuDueDate', 'clinic', 'feedback']);
+  const person = await scopedPersonnel(user, personnelId);
+  const siteId = requireSite(user, person.currentSiteId);
+  const cfg = await mcuSettings();
+  const latest = await prisma.mcuRecord.findFirst({ where: { personnelId, isLatest: true } });
+  const reuse = latest && (latest.result === 'PENDING' || (candidate && latest.result === 'FIT')) ? latest : null;
+  const keys = ['mcuDate', 'resultDate', 'result', 'fuDoctors', 'fuDueDate', 'feedback'];
+  // Tanggal yang dikosongkan tidak menghapus tanggal yang sudah ada.
+  const filled = { ...body, mcuDate: body.mcuDate || iso(reuse?.mcuDate), resultDate: body.resultDate || iso(reuse?.resultDate), feedback: body.feedback || reuse?.feedback };
+  const { v } = parseStep(filled, keys, reuse ?? {}, cfg, { required: ['result'] });
+  for (const k of ['mcuDate', 'resultDate']) if (body[k]) notFuture(v[k], DATE_LABELS[k]);
+  const after = latest?.result === 'FOLLOW_UP';
+  const type = reuse?.type ?? (after ? 'FOLLOW_UP' : candidate ? 'PRE_EMPLOYMENT' : 'ANNUAL');
+  const clinic = text(body.clinic, 'Klinik', 150, true) ?? reuse?.clinic ?? (after ? latest.clinic : 'Belum diisi');
+  const data = { ...v, clinic, type, stage: nextStage({ stage: 'FEEDBACK', type, result: v.result }) };
+  return prisma.$transaction(async (tx) => {
+    let row;
+    if (reuse) row = await tx.mcuRecord.update({ where: { id: reuse.id }, data });
+    else {
+      await tx.mcuRecord.updateMany({ where: { personnelId, isLatest: true }, data: { isLatest: false } });
+      row = await tx.mcuRecord.create({ data: { ...data, parentId: after ? latest.id : null, personnelId, siteId, createdBy: user.id, isLatest: true } });
+    }
+    await tx.personnel.update({ where: { id: personnelId }, data: { updatedAt: new Date() } });
+    await audit(tx, user, { action: reuse ? 'UPDATE' : 'CREATE', module: 'mcu', recordId: row.id, siteId, ...(reuse ? diff(reuse, data) : { after: { person: person.code, ...data } }), note: 'Hasil MCU dari Master Data' });
+    await syncHealth(tx, user, personnelId, v.result);
+    return { id: personnelId, result: v.result, archived: candidate && v.result === 'UNFIT' };
   }, { timeout: 20000 });
 }

@@ -3,7 +3,18 @@
 // tetap terpilih saat halaman dimuat ulang. Aman dipakai di client.
 
 // Item sub-menu: [kunci, label, peran?]; peran (opsional) membatasi sub-menu yang tampil di sidebar.
+// `root`: modulnya sendiri adalah halaman (menampilkan semuanya), sub-menu mempersempitnya.
 export const MODULE_TABS = {
+  '/personnel': {
+    param: 'tab',
+    root: true,
+    items: [
+      ['staff', 'Staff'],
+      ['manpower', 'Manpower'],
+      ['calon', 'Calon'],
+      ['arsip', 'Arsip Karyawan'],
+    ],
+  },
   '/csms': {
     param: 'tab',
     items: [
@@ -67,7 +78,7 @@ export function tabsFor(path, role) {
 /** Kunci sub-menu yang valid dari nilai query; jatuh ke sub-menu pertama. */
 export function currentTab(path, value, role) {
   const items = tabsFor(path, role);
-  return items.some(([key]) => key === value) ? value : items[0]?.[0];
+  return items.some(([key]) => key === value) ? value : MODULE_TABS[path]?.root ? null : items[0]?.[0];
 }
 
 export function tabLabel(path, key) {

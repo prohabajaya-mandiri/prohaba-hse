@@ -21,6 +21,7 @@ export const authConfig = {
         session.user.avatarFileId = token.avatarFileId ?? null;
         session.user.themeColor = token.themeColor ?? null;
         session.user.disabledMenus = token.disabledMenus ?? [];
+        session.user.workforce = Boolean(token.workforce);
       }
       return session;
     },

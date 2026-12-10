@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Edit, Eye, RefreshCw, ArrowLeftRight, FileText } from 'lucide-react';
+import { ArrowLeft, Edit, Eye, RefreshCw, ArrowLeftRight, FileText } from 'lucide-react';
 import { Badge, Card, DataTable, FormFields, Modal, useSubmit } from '@/components/ui';
 import { useDialog } from '@/components/DialogProvider';
 import { apiFetch } from '@/lib/client-api';
@@ -11,11 +11,12 @@ import { labelOf } from '@/lib/labels';
 import { CONTRACT_WARNING_DAYS, WORK_STATUSES } from '@/lib/domain/personnel';
 import { usesNrp } from '@/lib/domain/nrp';
 import { permitStatus } from '@/lib/domain/permit';
+import { ARCHIVE_REASONS, EMPLOYEE_STATUSES, HEALTH_LABELS, STAGES } from '@/lib/domain/workforce';
 import PersonnelForm from '../PersonnelForm';
 
 const TABS = [['profil', 'Profil'], ['placement', 'Penempatan'], ['mcu', 'MCU'], ['permit', 'Permit to Work'], ['roster', 'Cuti & Kehadiran'], ['kompetensi', 'Kompetensi'], ['mobilisasi', 'Mobilisasi']];
 
-export default function PersonnelDetail({ person: p, sites, canEdit, canEmployment, canRequestMutation, canCorrectPlacement }) {
+export default function PersonnelDetail({ person: p, flow, back, sites, canEdit, canEmployment, canRequestMutation, canCorrectPlacement }) {
   const [tab, setTab] = useState('profil');
   const [editing, setEditing] = useState(false);
   const [statusOpen, setStatusOpen] = useState(false);
@@ -55,13 +56,16 @@ export default function PersonnelDetail({ person: p, sites, canEdit, canEmployme
 
   const item = (label, value) => (<div><dt>{label}</dt><dd>{value || '-'}</dd></div>);
   const now = new Date();
+  // Calon cukup profil: MCU, FAR 92, dan migrasinya diurus di halaman Calon.
+  const candidate = flow?.group === 'CALON';
 
   return (
     <div className="stack">
       <div className="toolbar">
+        <Link className="btn btn-outline btn-sm" href={back}><ArrowLeft size={15} /> Kembali</Link>
         <Badge value={p.workStatus} />
         {p.employmentType && <Badge value={p.employmentType} />}
-        <Badge value={p.fitness} />
+        {flow ? <Badge value={flow.health} label={HEALTH_LABELS[flow.health]} /> : <Badge value={p.fitness} />}
         <span className="chip">{labelOf(p.category)}{p.boronganType ? ' ' + p.boronganType : ''}</span>
         {p.isFormer && p.workStatus !== 'NONAKTIF' && <span className="chip">Mantan personel</span>}
         {!p.nikLast4 && <span className="chip" style={{ background: 'var(--yellow-100)' }}>NIK belum diisi</span>}
@@ -77,9 +81,11 @@ export default function PersonnelDetail({ person: p, sites, canEdit, canEmployme
         {canEdit && <button className="btn btn-primary btn-sm" onClick={() => setEditing(true)}><Edit size={15} /> Edit</button>}
       </div>
 
-      <div className="tabs-bar">
-        {TABS.map(([k, l]) => <button key={k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>{l}</button>)}
-      </div>
+      {!candidate && (
+        <div className="tabs-bar">
+          {TABS.map(([k, l]) => <button key={k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>{l}</button>)}
+        </div>
+      )}
 
       {tab === 'profil' && (
         <div className="grid-2">
@@ -114,7 +120,7 @@ export default function PersonnelDetail({ person: p, sites, canEdit, canEmployme
               {item('Tanggal mulai', formatDate(p.startDate))}
               {item('Masa kerja', p.tenure ? p.tenure.label + (p.isFormer ? ' (sampai penempatan terakhir)' : '') : null)}
               {item('Status kepegawaian', p.employmentType ? labelOf(p.employmentType) + (p.employmentType === 'PKWT' && p.contractEndDate ? ` · s/d ${formatDate(p.contractEndDate)}` : '') : 'Belum diisi')}
-              {item('Mandor', p.foreman ? p.foreman.name + (p.foreman.nip ? ` (NIP ${p.foreman.nip})` : '') : null)}
+              {item('Mandor', p.foreman ? p.foreman.name + (p.foreman.nip ? ` (NIP ${p.foreman.nip})` : '') : flow?.category !== 'STAFF' ? flow?.crew : null)}
               {item('No WA', p.phoneWa)}
               {item('Kontak darurat', [p.emergencyName, p.emergencyRelation, p.emergencyPhone].filter(Boolean).join(' · '))}
               {item('BPJS Kesehatan', p.bpjsKesehatan)}
@@ -172,6 +178,21 @@ export default function PersonnelDetail({ person: p, sites, canEdit, canEmployme
             { key: 'valid', label: 'Berlaku s/d', render: (m) => formatDate(m.validUntil) },
             { key: 'notes', label: 'Catatan medis', render: (m) => m.notes ?? '-' },
           ]} />
+        </Card>
+      )}
+
+      {tab === 'permit' && flow && (
+        <Card title="Tahapan permit Tabang">
+          <dl className="detail-grid">
+            {item('Status', flow.isFormer ? `Arsip: ${ARCHIVE_REASONS[flow.reason]}` : flow.group === 'CALON' ? 'Calon' : EMPLOYEE_STATUSES[flow.status])}
+            {item('Hasil MCU', HEALTH_LABELS[flow.health])}
+            {STAGES.map(([k, d, label]) => <div key={k}><dt>{label}</dt><dd>{flow[k] ? 'Selesai' : 'Belum'}{flow[d] ? ` · ${formatDate(flow[d])}` : ''}</dd></div>)}
+            {item('Permit berlaku s/d', flow.end ? formatDate(flow.end) : null)}
+            {item('Berkas induksi', flow.inductionUrl && <a href={flow.inductionUrl} target="_blank" rel="noreferrer">Buka berkas</a>)}
+            {item('Catatan progress', flow.progressNote)}
+            {item('Catatan cek manual', flow.checkNote)}
+            {flow.history.length > 0 && item('Permit sebelumnya', flow.history.map((h) => `s/d ${formatDate(h.end)}`).join(', '))}
+          </dl>
         </Card>
       )}
 

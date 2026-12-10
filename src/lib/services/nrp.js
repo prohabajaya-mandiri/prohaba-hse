@@ -1,10 +1,12 @@
 import { nrpPrefix, usesNrp } from '../domain/nrp.js';
 import { nextNumber } from '../sequence.js';
 
-/** Beri NRP otomatis saat personel masuk site Tabang. NRP yang sudah ada tidak diganti; nomor terpakai dilewati. */
+/** Beri NRP otomatis dan masukkan ke pantauan permit saat personel masuk site Tabang. NRP yang sudah ada tidak diganti; nomor terpakai dilewati. */
 export async function assignNrp(tx, personnelId, site, arrival) {
   if (!usesNrp(site.code)) return null;
-  const person = await tx.personnel.findUnique({ where: { id: personnelId }, select: { nrp: true, category: true } });
+  const person = await tx.personnel.findUnique({ where: { id: personnelId }, select: { nrp: true, category: true, workStatus: true } });
+  const group = person.workStatus === 'MCU' ? 'CALON' : person.category === 'STAFF' ? 'STAFF' : 'MANPOWER';
+  await tx.permitMonitor.upsert({ where: { personnelId }, create: { personnelId, group }, update: {} });
   if (person.nrp) return person.nrp;
   const prefix = nrpPrefix(person.category, arrival);
   let nrp;

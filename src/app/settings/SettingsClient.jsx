@@ -5,6 +5,7 @@ import { CheckCircle2, RotateCcw } from 'lucide-react';
 import { Badge, Card, useSubmit } from '@/components/ui';
 import { useDialog } from '@/components/DialogProvider';
 import { formatDate } from '@/lib/dates';
+import CrewCard from './CrewCard';
 
 function SettingCard({ s, canEdit }) {
   const { submit, busy } = useSubmit();
@@ -42,10 +43,11 @@ function SettingCard({ s, canEdit }) {
   );
 }
 
-export default function SettingsClient({ settings, canEdit }) {
+export default function SettingsClient({ settings, crews, canEdit }) {
   const approved = settings.filter((s) => s.status === 'APPROVED').length;
   return (
     <div className="stack">
+      <CrewCard crews={crews} canEdit={canEdit} />
       <div className="notice">
         Bagian ini sengaja tidak ditetapkan sepihak: formula KPI/manhours, template laporan, ambang pengingat, matriks akses gaji, pola roster khusus, dan tenggat pelaporan insiden.
         Nilai awal adalah usulan untuk ditinjau PJM. {approved}/{settings.length} parameter sudah disetujui. Perubahan nilai mengembalikan status ke Draft.

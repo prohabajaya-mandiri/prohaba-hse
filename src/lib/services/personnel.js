@@ -111,7 +111,7 @@ export function encryptSensitive(sensitive) {
 // Nama + NIP untuk pesan kepada pengguna (kode internal tidak ditampilkan).
 const personLabel = (p) => (p.nip ? `${p.name} (NIP ${p.nip})` : p.name);
 
-async function checkDuplicate(db, nik, exceptId = null) {
+export async function checkDuplicate(db, nik, exceptId = null) {
   const dup = await db.personnel.findUnique({ where: { nikHash: lookupHash(nik) }, select: { id: true, name: true, nip: true } });
   if (dup && dup.id !== exceptId) throw new InputError(`NIK sudah terdaftar atas nama ${personLabel(dup)}. Gunakan profil yang ada (satu NIK satu profil).`, 409);
 }
@@ -199,6 +199,7 @@ export async function setWorkStatus(user, id, body) {
   const existing = await scopedPersonnel(user, id);
   return prisma.$transaction(async (tx) => {
     await tx.personnel.update({ where: { id }, data: { workStatus: status, isFormer: INACTIVE_STATUSES.includes(status) } });
+    if (!INACTIVE_STATUSES.includes(status)) await tx.permitMonitor.updateMany({ where: { personnelId: id, archiveReason: { not: null } }, data: { archiveReason: null, archivedAt: null, archiveNote: null } });
     await audit(tx, user, { action: 'UPDATE', module: 'personnel', recordId: id, siteId: existing.currentSiteId, before: { workStatus: existing.workStatus }, after: { workStatus: status }, note: text(body.note, 'Catatan', 500, true) });
     return { id, workStatus: status };
   });
@@ -214,6 +215,7 @@ export function personnelWhere(user, f = {}) {
   if (f.nip === 'NONE') where.nip = null;
   else if (f.nip === 'SET') where.nip = { not: null };
   if (f.nik === 'NONE') where.nikHash = null;
+  if (f.noCandidates) where.NOT = { permitMonitor: { is: { group: 'CALON' } } };
   if (f.former === '1') where.isFormer = true;
   else if (f.former !== 'all') where.isFormer = false;
   if (f.q) {

@@ -1984,3 +1984,19 @@ tbody tr:hover { background: var(--glass-bg-soft); }
 .switch i { display: block; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform var(--transition-fast); }
 .switch[aria-checked="true"] { background: var(--brand-600); }
 .switch[aria-checked="true"] i { transform: translateX(20px); }
+
+/* ─── Master Data Karyawan Tabang ──────────────────────────────────────── */
+.choice-row { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+.choice-row::-webkit-scrollbar { display: none; }
+.choice { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 7px 14px; border: 1px solid var(--gray-200); border-radius: 10px; font-size: 14px; font-weight: 500; color: var(--gray-600); white-space: nowrap; }
+.choice span { color: var(--gray-500); font-variant-numeric: tabular-nums; }
+.choice:hover { border-color: var(--gray-300); color: var(--gray-900); text-decoration: none; }
+.choice.active { border-color: var(--brand-600); background: var(--brand-50); color: var(--brand-700); }
+.choice.active span { color: inherit; }
+.nav-item.has-sub.nav-root.selected { background: var(--brand-50); }
+.table-cards td input[type="checkbox"], .stage-list input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--brand-600); }
+.stage-list { display: grid; list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--gray-200); }
+.stage-list li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 190px); align-items: center; gap: 4px 16px; min-height: 54px; padding: 6px 0; border-bottom: 1px solid var(--gray-200); color: var(--gray-600); }
+.stage-list li.done { color: var(--gray-900); }
+.stage-list li:first-child { grid-template-columns: minmax(0, 1fr) auto auto; }
+.stage-list label { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; }

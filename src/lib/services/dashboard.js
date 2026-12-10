@@ -14,7 +14,8 @@ export async function dashboard(user, f = {}) {
   const now = today();
   const t = await getSetting('reminder.thresholds');
   const { start, end } = periodBounds(f);
-  const personnelWhere = { isFormer: false, ...siteFilter(user, f.siteId, 'currentSiteId') };
+  // Calon Tabang belum dihitung sebagai karyawan.
+  const personnelWhere = { isFormer: false, NOT: { permitMonitor: { is: { group: 'CALON' } } }, ...siteFilter(user, f.siteId, 'currentSiteId') };
   if (f.category && CATEGORIES.includes(f.category)) personnelWhere.category = f.category;
   if (f.workStatus && WORK_STATUSES.includes(f.workStatus)) personnelWhere.workStatus = f.workStatus;
   const siteWhere = { isActive: true, ...siteFilter(user, f.siteId, 'id') };
