@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { UserPlus, Upload, Download, FileSpreadsheet } from 'lucide-react';
 import { Badge, DataTable, FilterBar, Modal, Pager, useSubmit } from '@/components/ui';
-import { CATEGORIES, EMPLOYMENT_TYPES, WORK_STATUSES } from '@/lib/domain/personnel';
+import { categoriesFor, EMPLOYMENT_TYPES, WORK_STATUSES } from '@/lib/domain/personnel';
 import { formatDate } from '@/lib/dates';
 import { labelOf } from '@/lib/labels';
 import PersonnelForm, { EMPTY_PERSONNEL } from './PersonnelForm';
@@ -18,13 +18,14 @@ export default function PersonnelClient({ sites, rows, total, page, canEdit, can
   return (
     <div className="stack">
       <FilterBar filters={[
-        { type: 'search', label: 'Cari', placeholder: 'Nama, NIP, jabatan, NIK' },
+        { type: 'search', label: 'Cari', placeholder: 'Nama, NIP, NRP, jabatan, NIK' },
         { name: 'siteId', label: 'Site', type: 'select', options: sites.map((s) => [s.id, s.code]) },
-        { name: 'category', label: 'Kategori', type: 'select', options: CATEGORIES },
+        { name: 'category', label: 'Kategori', type: 'select', options: categoriesFor(sites.map((s) => s.code)) },
         { name: 'workStatus', label: 'Status kerja', type: 'select', options: WORK_STATUSES },
         { name: 'employmentType', label: 'Kepegawaian', type: 'select', options: [...EMPLOYMENT_TYPES, ['NONE', 'Belum diisi']] },
         { name: 'nip', label: 'NIP', type: 'select', options: [['NONE', 'Belum diisi'], ['SET', 'Sudah diisi']] },
-        { name: 'former', label: 'Data', type: 'select', allLabel: 'Personel aktif', options: [['1', 'Mantan personel'], ['all', 'Semua']] },
+        { name: 'nik', label: 'NIK', type: 'select', options: [['NONE', 'Belum diisi']] },
+        { name: 'former', label: 'Data', type: 'select', allLabel: 'Personel aktif', options: [['1', 'Mantan & non aktif'], ['all', 'Semua']] },
       ]}>
         <a className="btn btn-outline" href={'/api/personnel/export?' + params.toString()}><Download size={16} /> Export</a>
         {canEdit && <button className="btn btn-outline" onClick={() => setImporting(true)}><Upload size={16} /> Import Excel</button>}
@@ -37,8 +38,8 @@ export default function PersonnelClient({ sites, rows, total, page, canEdit, can
           empty="Belum ada personel sesuai filter."
           onRowClick={(p) => router.push('/personnel/' + p.id)}
           columns={[
-            { key: 'name', label: 'Nama', render: (p) => (<div><strong>{p.name}</strong><div className="muted">{p.nip ? `NIP ${p.nip}` : 'NIP belum diisi'} · NIK {p.nik}</div></div>) },
-            { key: 'category', label: 'Kategori', render: (p) => labelOf(p.category) },
+            { key: 'name', label: 'Nama', render: (p) => (<div><strong>{p.name}</strong><div className="muted">{p.nip ? `NIP ${p.nip}` : 'NIP belum diisi'}{p.nrp ? ` · NRP ${p.nrp}` : ''} · {p.nikLast4 ? `NIK ${p.nik}` : <span className="text-red">NIK belum diisi</span>}</div></div>) },
+            { key: 'category', label: 'Kategori', render: (p) => (<div>{labelOf(p.category)}{p.boronganType && <div className="muted">{p.boronganType}</div>}</div>) },
             { key: 'position', label: 'Jabatan', render: (p) => (<div>{p.position}{p.foreman && <div className="muted">Mandor: {p.foreman.name}</div>}</div>) },
             { key: 'siteName', label: 'Site' },
             { key: 'employmentType', label: 'Kepegawaian', render: (p) => (<div><Badge value={p.employmentType} />{p.employmentType === 'PKWT' && p.contractEndDate && <div className="muted">s/d {formatDate(p.contractEndDate)}</div>}</div>) },

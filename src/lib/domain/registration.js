@@ -59,7 +59,7 @@ export function waNumber(phone) {
  * Pemeriksaan otomatis untuk verifikator. `existing` = personel dengan NIK sama (atau null),
  * `pendingDupes` = jumlah pendaftaran lain berstatus MENUNGGU dengan NIK sama.
  */
-export function registrationChecks({ nik, birthDate, gender, hasKtp }, { existing = null, pendingDupes = 0, today = new Date() } = {}) {
+export function registrationChecks({ nik, birthDate, gender, hasKtp }, { existing = null, pendingDupes = 0, withoutNik = null, today = new Date() } = {}) {
   const info = nikInfo(nik, today);
   const birth = birthDate ? isoOf(birthDate) : null;
   const age = ageOn(birth, today);
@@ -79,5 +79,6 @@ export function registrationChecks({ nik, birthDate, gender, hasKtp }, { existin
     existing.isFormer ? 'warn' : 'danger');
   } else add('existing', true, 'NIK belum terdaftar di master karyawan.');
   if (pendingDupes > 0) add('dupe', false, `Ada ${pendingDupes} pendaftaran lain dengan NIK sama yang belum diputuskan.`);
+  if (withoutNik) add('withoutNik', false, `Sudah ada personel tanpa NIK bernama ${withoutNik.name}${withoutNik.nrp ? ` (NRP ${withoutNik.nrp})` : ''}. Bila orangnya sama, tolak pendaftaran ini dan lengkapi NIK lewat Edit personel.`, 'danger');
   return checks;
 }

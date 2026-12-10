@@ -91,6 +91,14 @@ UNFIT/kedaluwarsa atau (BBM alat berat/kendaraan) SIMPER/KIMPER tidak berlaku di
 `docs/absensi-barcode.md` dan `docs/bbm-drum-site.md` di prohaba-center. Perubahan MCU dan permit di E-HSE memperbarui
 `updatedAt` personel sehingga ikut umpan sinkronisasi; status kedaluwarsa dihitung ERP pada tanggal kejadian.
 
+## Borongan & NRP (khusus Tabang)
+
+Kategori `BORONGAN` (tampil "Borongan", khusus site Tabang) dapat muncul pada `category` sejak Desember 2026, dengan
+jenisnya di `boronganType` (Baja/Alumunium) pada detail personel. `nrp` adalah nomor registrasi khusus site Tabang, dibuat otomatis.
+
+Personel Tabang yang diimpor HO HSE dapat **belum memiliki NIK** (`nikLast4` = null) sampai dilengkapi. Status kerja
+`NONAKTIF` berarti tidak bekerja sementara (mis. UNFIT) dan dikirim dengan `isFormer` = true.
+
 ## Rekening opsional
 
 Nama bank, nomor rekening dan nama pemilik rekening **tidak wajib** saat menambah, mengubah, mengimpor atau

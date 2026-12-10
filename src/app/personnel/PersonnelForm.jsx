@@ -4,23 +4,28 @@ import { useState } from 'react';
 import { ScanLine } from 'lucide-react';
 import { FormFields, useSubmit } from '@/components/ui';
 import KtpCapture from '@/components/KtpCapture';
-import { BLOOD_TYPES, CATEGORIES, CATEGORY_LABELS, EMPLOYMENT_LABELS, EMPLOYMENT_TYPES, MARITAL, MARITAL_LABELS, tenure } from '@/lib/domain/personnel';
+import { usesNrp } from '@/lib/domain/nrp';
+import { BLOOD_TYPES, BORONGAN_TYPES, CATEGORIES, categoryAllowed, CATEGORY_LABELS, EMPLOYMENT_LABELS, EMPLOYMENT_TYPES, MARITAL, MARITAL_LABELS, tenure } from '@/lib/domain/personnel';
 import { KTP_FIELD_LABELS, scanKtp } from '@/lib/domain/ktp-ocr';
 
 export const EMPTY_PERSONNEL = {
-  nik: '', nip: '', name: '', birthPlace: '', birthDate: '', gender: '', maritalStatus: '', education: '', major: '', phoneWa: '',
+  nik: '', nip: '', nrp: '', name: '', birthPlace: '', birthDate: '', gender: '', maritalStatus: '', education: '', major: '', phoneWa: '',
   emergencyName: '', emergencyPhone: '', emergencyRelation: '', ktpAddress: '', domicileAddress: '', originRegion: '',
-  category: 'MANPOWER', position: '', siteId: '', startDate: '', employmentType: '', contractEndDate: '', npwp: '', bpjsKesehatan: '', bpjsKetenagakerjaan: '', bloodType: '',
+  category: 'MANPOWER', boronganType: '', position: '', siteId: '', startDate: '', employmentType: '', contractEndDate: '', npwp: '', bpjsKesehatan: '', bpjsKetenagakerjaan: '', bloodType: '',
   medicalHistory: '', shirtSize: '', shoeSize: '', bankName: '', bankAccount: '', bankAccountName: '', foremanId: '', ocrVerified: false,
 };
 
-export default function PersonnelForm({ initial, sites, editing, canMedical, canBank, canEmployment, onDone }) {
+export default function PersonnelForm({ initial, sites, siteCode, editing, canMedical, canBank, canEmployment, onDone }) {
   const { submit, busy } = useSubmit();
   const [values, setValues] = useState(initial);
   const [ktp, setKtp] = useState(null);
   // File asli (belum dikompres) dipakai OCR agar huruf tetap tajam; yang diunggah tetap versi terkompres.
   const [ktpOriginal, setKtpOriginal] = useState(null);
   const [ocr, setOcr] = useState({ running: false, progress: 0, note: '', warnings: [] });
+
+  // Borongan & NRP hanya muncul untuk site Tabang.
+  const site = editing ? siteCode : sites.find((s) => s.id === values.siteId)?.code;
+  const categories = CATEGORIES.filter((c) => categoryAllowed(c, site) || c === values.category);
 
   const runOcr = async () => {
     if (!ktp) return;
@@ -61,9 +66,11 @@ export default function PersonnelForm({ initial, sites, editing, canMedical, can
     { name: 'emergencyRelation', label: 'Hubungan' },
     { section: 'Pekerjaan' },
     { name: 'nip', label: 'NIP', hint: 'Nomor Induk Pegawai dari HRD. Boleh dikosongkan bila belum terbit; tidak boleh sama dengan karyawan lain.' },
-    { name: 'category', label: 'Kategori', type: 'select', options: CATEGORIES.map((c) => [c, CATEGORY_LABELS[c]]), required: true, noEmpty: true },
-    { name: 'position', label: 'Jabatan', required: true },
     ...(editing ? [] : [{ name: 'siteId', label: 'Site awal', type: 'select', options: sites.map((s) => [s.id, `${s.code} — ${s.name}`]), required: true }]),
+    ...(usesNrp(site) ? [{ name: 'nrp', label: 'NRP (Tabang)', inputMode: 'numeric', hint: editing ? 'Nomor registrasi site Tabang.' : 'Kosongkan: dibuat otomatis dari tanggal mulai.' }] : []),
+    { name: 'category', label: 'Kategori', type: 'select', options: categories.map((c) => [c, CATEGORY_LABELS[c]]), required: true, noEmpty: true },
+    { name: 'boronganType', label: 'Jenis borongan', type: 'select', options: BORONGAN_TYPES, hidden: (v) => v.category !== 'BORONGAN' },
+    { name: 'position', label: 'Jabatan', required: true },
     { name: 'startDate', label: 'Tanggal mulai', type: 'date', hint: values.startDate ? `Masa kerja: ${tenure(values.startDate)?.label ?? 'belum mulai'}` : 'Dasar perhitungan masa kerja.' },
     { name: 'employmentType', label: 'Status kepegawaian', type: 'select', options: EMPLOYMENT_TYPES.map((t) => [t, EMPLOYMENT_LABELS[t]]), disabled: !canEmployment,
       hint: canEmployment ? 'PKWT = kontrak waktu tertentu, PKWTT = karyawan tetap.' : 'Hanya dapat diisi/diubah oleh HRD / HO HSE.' },
@@ -93,7 +100,8 @@ export default function PersonnelForm({ initial, sites, editing, canMedical, can
     // Status kepegawaian dikirim apa adanya (kosong = dihapus); hanya HRD/HO HSE yang dapat mengubahnya.
     const employment = { employmentType: data.employmentType || null, contractEndDate: data.employmentType === 'PKWT' ? data.contractEndDate || null : null };
     if (!canEmployment && !editing) { delete data.employmentType; delete data.contractEndDate; }
-    for (const k of Object.keys(data)) if (data[k] === '' && editing && k !== 'nip') delete data[k];
+    for (const k of Object.keys(data)) if (data[k] === '' && editing && k !== 'nip' && k !== 'nrp') delete data[k];
+    if (editing && !usesNrp(site)) delete data.nrp;
     if (editing) Object.assign(data, employment);
     if (!editing) for (const k of Object.keys(data)) if (data[k] === '') delete data[k];
     if (editing) delete data.siteId;

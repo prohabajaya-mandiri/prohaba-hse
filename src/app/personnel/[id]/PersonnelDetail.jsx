@@ -9,6 +9,7 @@ import { apiFetch } from '@/lib/client-api';
 import { formatDate, iso } from '@/lib/dates';
 import { labelOf } from '@/lib/labels';
 import { CONTRACT_WARNING_DAYS, WORK_STATUSES } from '@/lib/domain/personnel';
+import { usesNrp } from '@/lib/domain/nrp';
 import { permitStatus } from '@/lib/domain/permit';
 import PersonnelForm from '../PersonnelForm';
 
@@ -61,8 +62,9 @@ export default function PersonnelDetail({ person: p, sites, canEdit, canEmployme
         <Badge value={p.workStatus} />
         {p.employmentType && <Badge value={p.employmentType} />}
         <Badge value={p.fitness} />
-        <span className="chip">{labelOf(p.category)}</span>
-        {p.isFormer && <span className="chip">Mantan personel</span>}
+        <span className="chip">{labelOf(p.category)}{p.boronganType ? ' ' + p.boronganType : ''}</span>
+        {p.isFormer && p.workStatus !== 'NONAKTIF' && <span className="chip">Mantan personel</span>}
+        {!p.nikLast4 && <span className="chip" style={{ background: 'var(--yellow-100)' }}>NIK belum diisi</span>}
         {p.contractDaysLeft !== null && p.contractDaysLeft <= CONTRACT_WARNING_DAYS && !p.isFormer && (
           <span className="chip" style={{ background: p.contractDaysLeft < 0 ? 'var(--red-100)' : 'var(--yellow-100)' }}>
             {p.contractDaysLeft < 0 ? `Kontrak PKWT berakhir ${-p.contractDaysLeft} hari lalu` : `Kontrak PKWT berakhir ${p.contractDaysLeft} hari lagi`}
@@ -85,7 +87,7 @@ export default function PersonnelDetail({ person: p, sites, canEdit, canEmployme
             <dl className="detail-grid">
               <div>
                 <dt>NIK</dt>
-                <dd>{revealed.nik ?? p.nik} {p.access.ktp && !revealed.nik && <button className="btn btn-ghost btn-sm" onClick={() => reveal('KTP')} title="Tampilkan (tercatat di audit log)"><Eye size={14} /></button>}</dd>
+                <dd>{p.nikLast4 ? revealed.nik ?? p.nik : 'Belum diisi'} {p.access.ktp && p.nikLast4 && !revealed.nik && <button className="btn btn-ghost btn-sm" onClick={() => reveal('KTP')} title="Tampilkan (tercatat di audit log)"><Eye size={14} /></button>}</dd>
               </div>
               {item('Nama', p.name)}
               {item('Tempat, tanggal lahir', [p.birthPlace, formatDate(p.birthDate)].filter((x) => x && x !== '-').join(', '))}
@@ -105,6 +107,7 @@ export default function PersonnelDetail({ person: p, sites, canEdit, canEmployme
           <Card title="Pekerjaan & kontak">
             <dl className="detail-grid">
               {item('NIP', p.nip ?? 'Belum diisi')}
+              {(p.nrp || usesNrp(p.currentSite?.code)) && item('NRP (Tabang)', p.nrp ?? 'Belum diisi')}
               {item('Jabatan', p.position)}
               {item('Site saat ini', p.currentSite ? `${p.currentSite.code} — ${p.currentSite.name}` : null)}
               {item('Site awal', p.initialSite?.code)}
@@ -222,12 +225,12 @@ export default function PersonnelDetail({ person: p, sites, canEdit, canEmployme
 
       <Modal open={editing} onClose={() => setEditing(false)} title="Edit personel" subtitle="Field sensitif (NIK, alamat KTP, rekening) diisi hanya bila diubah." size="modal-xl">
         {editing && (
-          <PersonnelForm editing={p.id} sites={sites} canMedical={p.access.medical} canBank={p.access.bank} canEmployment={canEmployment}
+          <PersonnelForm editing={p.id} sites={sites} siteCode={p.currentSite?.code} canMedical={p.access.medical} canBank={p.access.bank} canEmployment={canEmployment}
             initial={{
-              nik: '', nikMasked: p.nik, nip: p.nip ?? '', name: p.name, birthPlace: p.birthPlace ?? '', birthDate: iso(p.birthDate) ?? '', gender: p.gender ?? '',
+              nik: '', nikMasked: p.nik, nip: p.nip ?? '', nrp: p.nrp ?? '', name: p.name, birthPlace: p.birthPlace ?? '', birthDate: iso(p.birthDate) ?? '', gender: p.gender ?? '',
               maritalStatus: p.maritalStatus ?? '', education: p.education ?? '', major: p.major ?? '', phoneWa: p.phoneWa ?? '',
               emergencyName: p.emergencyName ?? '', emergencyPhone: p.emergencyPhone ?? '', emergencyRelation: p.emergencyRelation ?? '',
-              ktpAddress: '', domicileAddress: p.domicileAddress ?? '', originRegion: p.originRegion ?? '', category: p.category, position: p.position,
+              ktpAddress: '', domicileAddress: p.domicileAddress ?? '', originRegion: p.originRegion ?? '', category: p.category, boronganType: p.boronganType ?? '', position: p.position,
               startDate: iso(p.startDate) ?? '', employmentType: p.employmentType ?? '', contractEndDate: iso(p.contractEndDate) ?? '',
               npwp: '', npwpMasked: p.npwp && p.npwp !== '[dibatasi]' ? p.npwp : '', bpjsKesehatan: p.bpjsKesehatan ?? '', bpjsKetenagakerjaan: p.bpjsKetenagakerjaan ?? '',
               bloodType: p.bloodType ?? '', medicalHistory: '', shirtSize: p.shirtSize ?? '', shoeSize: p.shoeSize ?? '', bankName: p.bankName ?? '',

@@ -2,10 +2,12 @@ import { prisma } from '../prisma.js';
 import { canCorrectPlacement, canDecideMutation, siteFilter, siteScope } from '../access.js';
 import { audit, actorName } from '../audit.js';
 import { addDays, iso, today } from '../dates.js';
+import { INACTIVE_STATUSES } from '../domain/personnel.js';
 import { nextNumber } from '../sequence.js';
 import { choice, date, ensure, id, InputError, object, text } from '../validation.js';
 import { requireSite, scopedPersonnel, siteExists } from './common.js';
 import { logApproval, notify, notifyRoles } from './notify.js';
+import { assignNrp } from './nrp.js';
 
 export const END_REASONS = ['MUTASI', 'DEMOBILISASI', 'RESIGN', 'DIRUMAHKAN', 'SELESAI_PROYEK', 'LAINNYA'];
 
@@ -84,6 +86,7 @@ export async function decideMutation(user, mutationId, body) {
         data: { personnelId: m.personnelId, siteId: m.toSiteId, position: m.toPosition, startDate: m.effectiveDate, status: 'ACTIVE', mutationId: m.id, notes: `Mutasi ${m.number}`, createdBy: user.id },
       });
       await tx.personnel.update({ where: { id: m.personnelId }, data: { currentSiteId: m.toSiteId, position: m.toPosition, workStatus: m.effectiveDate > today() ? 'MUTASI' : m.personnel.workStatus === 'MUTASI' ? 'ACTIVE' : m.personnel.workStatus } });
+      await assignNrp(tx, m.personnelId, m.toSite, m.effectiveDate);
       await tx.mutation.update({ where: { id: m.id }, data: { ...decided, status: 'APPROVED' } });
     }
     await logApproval(tx, user, { entityType: 'MUTATION', entityId: m.id, step: decision, decision, note });
@@ -126,6 +129,7 @@ export async function createPlacement(user, body) {
     ensure(!active, 'Personel masih memiliki penempatan aktif; akhiri dulu atau ajukan mutasi.', 409);
     const row = await tx.placement.create({ data: { ...data, personnelId: person.id, status: 'ACTIVE', createdBy: user.id } });
     await tx.personnel.update({ where: { id: person.id }, data: { currentSiteId: siteId, position: data.position, isFormer: false, workStatus: 'ACTIVE' } });
+    await assignNrp(tx, person.id, await siteExists(tx, siteId), data.startDate);
     await audit(tx, user, { action: 'CREATE', module: 'placements', recordId: row.id, siteId, after: { person: person.code, ...data } });
     return row;
   });
@@ -183,9 +187,9 @@ export async function endPlacement(user, placementId, body, db = null) {
     const endDate = date(body.endDate, 'Tanggal akhir');
     ensure(endDate >= p.startDate, 'Tanggal akhir sebelum tanggal mulai.');
     const endReason = choice(body.endReason, END_REASONS, 'Alasan');
-    const workStatus = body.workStatus ? choice(body.workStatus, ['RESIGN', 'DIRUMAHKAN', 'CUTI', 'ACTIVE', 'MUTASI'], 'Status kerja') : endReason === 'RESIGN' ? 'RESIGN' : endReason === 'DIRUMAHKAN' ? 'DIRUMAHKAN' : p.personnel.workStatus;
+    const workStatus = body.workStatus ? choice(body.workStatus, ['RESIGN', 'PHK', 'NONAKTIF', 'DIRUMAHKAN', 'CUTI', 'ACTIVE', 'MUTASI'], 'Status kerja') : endReason === 'RESIGN' ? 'RESIGN' : endReason === 'DIRUMAHKAN' ? 'DIRUMAHKAN' : p.personnel.workStatus;
     await tx.placement.update({ where: { id: p.id }, data: { status: 'ENDED', endDate, endReason, notes: [p.notes, text(body.notes, 'Catatan', 500, true)].filter(Boolean).join(' · ') || null } });
-    await tx.personnel.update({ where: { id: p.personnelId }, data: { workStatus, isFormer: workStatus === 'RESIGN' } });
+    await tx.personnel.update({ where: { id: p.personnelId }, data: { workStatus, isFormer: INACTIVE_STATUSES.includes(workStatus) } });
     await audit(tx, user, { action: 'UPDATE', module: 'placements', recordId: p.id, siteId: p.siteId, before: { status: 'ACTIVE' }, after: { status: 'ENDED', endDate, endReason, workStatus } });
     return { ok: true };
   };

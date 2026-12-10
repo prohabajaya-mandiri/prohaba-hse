@@ -7,25 +7,27 @@ import { DonutBreakdown, SeriesLegend, SiteBars } from '@/components/charts';
 import WelcomeHero from './WelcomeHero';
 import { formatDate } from '@/lib/dates';
 import { fmtNum, labelOf } from '@/lib/labels';
-import { CATEGORIES, WORK_STATUSES } from '@/lib/domain/personnel';
+import { categoriesFor, WORK_STATUSES } from '@/lib/domain/personnel';
 
 // Warna grafik diredam: hijau K3 sebagai warna utama, aksen lembut seperlunya.
 const STATUS_COLORS = { ACTIVE: 'var(--brand-600)', CUTI: '#5b8fc7', SAKIT: '#d08a4a', MCU: '#7fb3a0', RESIGN: '#b3b9c2', PHK: '#c0504d', DIRUMAHKAN: '#d4b45a', MUTASI: '#8aa5c9' };
 const FIT_COLORS = { FIT: 'var(--brand-600)', FOLLOW_UP: '#d4a73a', UNFIT: '#c2453d', PROSES: '#5b8fc7', BELUM_MCU: '#b3b9c2', FU_TERLAMBAT: '#d08a4a', MCU_KEDALUWARSA: '#8f2a24' };
-const SITE_ORDER = ['Staff', 'Harian Mandor', 'Harian Kantor'];
-const SITE_COLORS = { Staff: 'var(--brand-600)', 'Harian Mandor': 'var(--brand-400)', 'Harian Kantor': 'var(--brand-300)' };
+const SITE_SERIES = { STAFF: 'Staff', MANPOWER: 'Harian Mandor', HARIAN_KANTOR: 'Harian Kantor', BORONGAN: 'Borongan' };
+const SITE_COLORS = { Staff: 'var(--brand-600)', 'Harian Mandor': 'var(--brand-400)', 'Harian Kantor': 'var(--brand-300)', Borongan: 'var(--orange-400)' };
 
 export default function DashboardClient({ sites, data, userName, scope }) {
   const statusData = WORK_STATUSES.map((s) => ({ name: labelOf(s), value: data.totals.statuses[s] ?? 0, key: s })).filter((x) => x.value);
   const fitData = Object.entries(data.fitness).map(([k, v]) => ({ name: labelOf(k), value: v, key: k }));
-  const siteChart = data.perSite.map((s) => ({ key: s.site.id, label: s.site.code, values: { Staff: s.categories.STAFF ?? 0, 'Harian Mandor': s.categories.MANPOWER ?? 0, 'Harian Kantor': s.categories.HARIAN_KANTOR ?? 0 } }));
+  const categories = categoriesFor(sites.map((s) => s.code));
+  const series = Object.keys(SITE_SERIES).filter((c) => categories.includes(c)).map((c) => SITE_SERIES[c]);
+  const siteChart = data.perSite.map((s) => ({ key: s.site.id, label: s.site.code, values: Object.fromEntries(Object.entries(SITE_SERIES).map(([c, label]) => [label, s.categories[c] ?? 0])) }));
 
   return (
     <div className="stack">
       <WelcomeHero name={userName} scope={scope} />
       <FilterBar filters={[
         { name: 'siteId', label: 'Site', type: 'select', options: sites.map((s) => [s.id, s.code]), allLabel: sites.length > 1 ? 'Semua site' : 'Site saya' },
-        { name: 'category', label: 'Kategori', type: 'select', options: CATEGORIES },
+        { name: 'category', label: 'Kategori', type: 'select', options: categories },
         { name: 'workStatus', label: 'Status kerja', type: 'select', options: WORK_STATUSES },
         { name: 'from', label: 'Periode HSE dari', type: 'date' },
         { name: 'to', label: 'sampai', type: 'date' },
@@ -36,6 +38,7 @@ export default function DashboardClient({ sites, data, userName, scope }) {
         <Kpi label="Staff" value={fmtNum(data.totals.categories.STAFF ?? 0)} icon={Building} tone="blue" href="/personnel?category=STAFF" />
         <Kpi label="Harian Kantor" value={fmtNum(data.totals.categories.HARIAN_KANTOR ?? 0)} icon={Users} tone="green" href="/personnel?category=HARIAN_KANTOR" />
         <Kpi label="Harian Mandor" value={fmtNum(data.totals.categories.MANPOWER ?? 0)} icon={HardHat} tone="orange" href="/personnel?category=MANPOWER" />
+        {categories.includes('BORONGAN') && <Kpi label="Borongan" value={fmtNum(data.totals.categories.BORONGAN ?? 0)} icon={HardHat} tone="yellow" href="/personnel?category=BORONGAN" hint="Khusus Tabang" />}
       </div>
 
       <div className="kpi-grid">
@@ -62,8 +65,8 @@ export default function DashboardClient({ sites, data, userName, scope }) {
       </div>
 
       {siteChart.length > 1 && (
-        <Card title="Personel per site" actions={<SeriesLegend series={SITE_ORDER} colors={SITE_COLORS} />}>
-          <SiteBars rows={siteChart} series={SITE_ORDER} colors={SITE_COLORS} format={fmtNum} hrefOf={(r) => `/personnel?siteId=${r.key}`} />
+        <Card title="Personel per site" actions={<SeriesLegend series={series} colors={SITE_COLORS} />}>
+          <SiteBars rows={siteChart} series={series} colors={SITE_COLORS} format={fmtNum} hrefOf={(r) => `/personnel?siteId=${r.key}`} />
         </Card>
       )}
 
@@ -72,7 +75,7 @@ export default function DashboardClient({ sites, data, userName, scope }) {
           columns={[
             { key: 'site', label: 'Site', render: (r) => (<div><strong>{r.site.code}</strong><div className="muted">{r.site.name}</div></div>) },
             { key: 'total', label: 'Total', num: true },
-            ...CATEGORIES.map((c) => ({ key: c, label: labelOf(c), num: true, render: (r) => r.categories[c] ?? 0 })),
+            ...categories.map((c) => ({ key: c, label: labelOf(c), num: true, render: (r) => r.categories[c] ?? 0 })),
             ...WORK_STATUSES.map((s) => ({ key: 's' + s, label: labelOf(s), num: true, render: (r) => r.statuses[s] ?? 0 })),
             { key: 'unfit', label: 'Perlu tindak lanjut MCU', num: true, render: (r) => (r.unfit ? <span className="text-red">{r.unfit}</span> : 0) },
           ]} />

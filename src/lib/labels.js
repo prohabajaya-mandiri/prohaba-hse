@@ -8,7 +8,7 @@ export const LABELS = {
   // status kepegawaian
   PKWT: 'PKWT (Kontrak)', PKWTT: 'PKWTT (Tetap)',
   // kategori
-  STAFF: 'Staff', HARIAN_KANTOR: 'Harian Kantor', MANPOWER: 'Harian Mandor',
+  STAFF: 'Staff', HARIAN_KANTOR: 'Harian Kantor', MANPOWER: 'Harian Mandor', BORONGAN: 'Borongan',
   // MCU
   PENDING: 'Menunggu', FIT: 'FIT', FOLLOW_UP: 'FOLLOW UP', UNFIT: 'UNFIT',
   PRE_EMPLOYMENT: 'Pre-Employment', ANNUAL: 'Annual', KHUSUS: 'Khusus',

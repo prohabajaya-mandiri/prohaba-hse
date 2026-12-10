@@ -128,6 +128,12 @@ export function nip(value) {
   ensure(s.length <= 100, "NIP maksimal 100 karakter.");
   return s;
 }
+export function nrp(value) {
+  if (value === undefined || value === null || String(value).trim() === "") return null;
+  const s = String(value).trim();
+  ensure(/^\d{6,12}$/.test(s), "NRP harus 6–12 digit angka.");
+  return s;
+}
 export function nik(value) {
   const s = typeof value === "number" ? String(value) : String(value ?? "").replace(/\s/g, "");
   ensure(/^\d{16}$/.test(s), "NIK harus 16 digit angka.");

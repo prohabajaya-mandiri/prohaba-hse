@@ -8,7 +8,7 @@ import { useDialog } from '@/components/DialogProvider';
 import { formatDate, iso, todayIso } from '@/lib/dates';
 import { labelOf } from '@/lib/labels';
 import { LEAVE_TYPES, nextLeaveDue } from '@/lib/domain/roster';
-import { CATEGORIES } from '@/lib/domain/personnel';
+import { categoriesFor } from '@/lib/domain/personnel';
 
 const EMPTY_LEAVE = { personnelId: '', type: 'CUTI', startDate: todayIso(), endDate: '', reason: '' };
 const EMPTY_POLICY = { name: '', siteId: '', category: 'STAFF', maritalStatus: '', onsiteDays: 90, offDays: 14, countWorkdays: false, notes: '', isActive: true };
@@ -62,7 +62,7 @@ export default function RosterClient({ tab, sites, board, leaves, policies, page
           <FilterBar filters={[
             { type: 'search', label: 'Cari personel' },
             { name: 'siteId', label: 'Site', type: 'select', options: sites.map((s) => [s.id, s.code]) },
-            { name: 'category', label: 'Kategori', type: 'select', options: CATEGORIES },
+            { name: 'category', label: 'Kategori', type: 'select', options: categoriesFor(sites.map((s) => s.code)) },
             { name: 'state', label: 'Kondisi', type: 'select', options: ['ONSITE', 'MENDEKATI_CUTI', 'LEWAT_JADWAL', 'SEDANG_CUTI', 'TANPA_POLA'] },
           ]}>
             {canEdit && <button className="btn btn-primary" onClick={() => setLeave({ ...EMPTY_LEAVE })}><Plus size={16} /> Catat cuti/izin/sakit</button>}
@@ -197,7 +197,7 @@ export default function RosterClient({ tab, sites, board, leaves, policies, page
             <FormFields values={policy} setValues={setPolicy} fields={[
               { name: 'name', label: 'Nama pola', required: true, span: true },
               { name: 'siteId', label: 'Site', type: 'select', options: sites.map((s) => [s.id, s.code]), hint: 'Kosong = acuan umum perusahaan.' },
-              { name: 'category', label: 'Kategori', type: 'select', options: CATEGORIES, required: true, noEmpty: true },
+              { name: 'category', label: 'Kategori', type: 'select', options: categoriesFor(sites.map((s) => s.code)), required: true, noEmpty: true },
               { name: 'maritalStatus', label: 'Status nikah', type: 'select', options: ['MENIKAH', 'BELUM_MENIKAH'], hint: 'Kosong = semua.' },
               { name: 'onsiteDays', label: 'Hari onsite', type: 'number', min: 1, required: true },
               { name: 'offDays', label: 'Hari off/cuti', type: 'number', min: 1, required: true },

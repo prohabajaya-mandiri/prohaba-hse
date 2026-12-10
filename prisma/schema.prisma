@@ -193,9 +193,10 @@ model Personnel {
   id               String    @id @default(cuid())
   code             String    @unique // identitas internal sistem (PJM-000123), tidak ditampilkan ke pengguna
   nip              String?   @unique // Nomor Induk Pegawai, diisi HRD; kosong pada data lama sampai dilengkapi
-  nikHash          String    @unique // HMAC NIK untuk deteksi duplikasi
-  nikEnc           String
-  nikLast4         String
+  nrp              String?   @unique // Nomor Registrasi Personel khusus site Tabang; otomatis untuk personel baru (domain/nrp.js)
+  nikHash          String?   @unique // HMAC NIK untuk deteksi duplikasi; kosong = NIK menyusul (import HO HSE, khusus Tabang)
+  nikEnc           String?
+  nikLast4         String?
   name             String
   birthPlace       String?
   birthDate        DateTime?
@@ -207,10 +208,11 @@ model Personnel {
   emergencyName    String?
   emergencyPhone   String?
   emergencyRelation String?
-  ktpAddressEnc    String
+  ktpAddressEnc    String?
   domicileAddress  String?
   originRegion     String?
-  category         String // STAFF | HARIAN_KANTOR | MANPOWER (tampil: Harian Mandor)
+  category         String // STAFF | HARIAN_KANTOR | MANPOWER (tampil: Harian Mandor) | BORONGAN (khusus Tabang)
+  boronganType     String? // Baja | Alumunium, khusus kategori BORONGAN
   position         String
   initialSiteId    String?
   currentSiteId    String?

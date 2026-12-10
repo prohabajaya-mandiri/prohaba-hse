@@ -110,7 +110,7 @@ export default function PlacementsClient({ user, mySites, allSites, data, page, 
             <FormFields values={ending} setValues={setEnding} fields={[
               { name: 'endDate', label: 'Tanggal akhir', type: 'date', required: true },
               { name: 'endReason', label: 'Alasan', type: 'select', options: END_REASONS, required: true, noEmpty: true },
-              { name: 'workStatus', label: 'Status kerja berikutnya', type: 'select', options: ['RESIGN', 'DIRUMAHKAN', 'CUTI', 'ACTIVE'], hint: 'Kosongkan untuk mengikuti alasan.' },
+              { name: 'workStatus', label: 'Status kerja berikutnya', type: 'select', options: ['RESIGN', 'PHK', 'NONAKTIF', 'DIRUMAHKAN', 'CUTI', 'ACTIVE'], hint: 'Kosongkan untuk mengikuti alasan.' },
               { name: 'notes', label: 'Catatan', type: 'textarea', span: true },
             ]} />
             <button className="btn btn-primary" disabled={busy}>Akhiri penempatan</button>

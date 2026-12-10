@@ -5,11 +5,12 @@ import { decrypt, encrypt, lookupHash, maskNik } from '../crypto.js';
 import { iso, today } from '../dates.js';
 import { readUpload, storeFile } from '../files.js';
 import { nextNumber } from '../sequence.js';
-import { CATEGORIES, CATEGORY_LABELS, nikInfo, normalizeCategory } from '../domain/personnel.js';
+import { CATEGORIES, categoryAllowed, CATEGORY_LABELS, nameKey, nikInfo, normalizeCategory } from '../domain/personnel.js';
 import { ageOn, EDUCATION_LEVELS, mcuIso, registrationChecks, REGISTRATION_STATUSES, START_WINDOW, startDateInWindow, waNumber } from '../domain/registration.js';
 import { choice, date, ensure, id as parseId, InputError, nik as parseNik, object, text } from '../validation.js';
 import { logApproval, notifyRoles } from './notify.js';
-import { encryptSensitive, parsePersonnel } from './personnel.js';
+import { assignNrp } from './nrp.js';
+import { checkSiteRules, encryptSensitive, parsePersonnel } from './personnel.js';
 import { siteExists } from './common.js';
 
 // Hanya HO HSE & HRD yang memverifikasi (selaras MODULES.registrations di access.js).
@@ -100,6 +101,7 @@ export async function submitRegistration(form, { ip = 'local', now = new Date() 
   if (pending) throw new InputError(`NIK ini sudah mendaftar (${pending.number}) dan sedang diverifikasi HSE.`, 409);
   const site = await prisma.site.findUnique({ where: { id: v.siteId }, select: { id: true, code: true, name: true, isActive: true } });
   ensure(site?.isActive, 'Tujuan site tidak valid.');
+  ensure(categoryAllowed(v.category, site.code), 'Kategori Borongan hanya untuk site Tabang.');
 
   const start = iso(v.startDate);
   const mcu = v.mcuDate ? iso(v.mcuDate) : null;
@@ -161,11 +163,12 @@ export async function getRegistration(user, id) {
   const reg = await prisma.registration.findUnique({ where: { id }, include: { site: { select: { id: true, code: true, name: true } } } });
   ensure(reg, 'Pendaftaran tidak ditemukan.', 404);
   const nik = decrypt(reg.nikEnc);
-  const [existing, pendingDupes, sites, clinic] = await Promise.all([
+  const [existing, pendingDupes, sites, clinic, noNik] = await Promise.all([
     prisma.personnel.findUnique({ where: { nikHash: reg.nikHash }, select: { id: true, name: true, nip: true, code: true, isFormer: true } }),
     prisma.registration.count({ where: { nikHash: reg.nikHash, status: 'MENUNGGU', id: { not: id } } }),
     prisma.site.findMany({ where: { isActive: true }, select: { id: true, code: true, name: true }, orderBy: { name: 'asc' } }),
     lastClinic(),
+    prisma.personnel.findMany({ where: { nikHash: null }, select: { name: true, nrp: true } }),
   ]);
   // NIK & alamat KTP utuh dibuka untuk verifikasi: dicatat sebagai akses data sensitif.
   await audit(null, user, { action: 'VIEW_SENSITIVE', module: 'registrations', recordId: id, siteId: reg.siteId, note: 'KTP ' + reg.number });
@@ -177,7 +180,7 @@ export async function getRegistration(user, id) {
     ktpAddress: decrypt(ktpAddressEnc),
     age: ageOn(reg.birthDate, reg.startDate),
     existing,
-    checks: registrationChecks({ nik, birthDate: reg.birthDate, gender: reg.gender, hasKtp: Boolean(reg.ktpFileId) }, { existing, pendingDupes, today: reg.startDate }),
+    checks: registrationChecks({ nik, birthDate: reg.birthDate, gender: reg.gender, hasKtp: Boolean(reg.ktpFileId) }, { existing, pendingDupes, withoutNik: noNik.find((p) => nameKey(p.name) === nameKey(reg.name)), today: reg.startDate }),
     sites,
     defaultClinic: clinic,
     waLink: waNumber(reg.phoneWa),
@@ -192,7 +195,7 @@ async function claim(tx, id, data) {
 
 export async function approveRegistration(user, id, body) {
   requireApprover(user);
-  object(body, ['name', 'category', 'position', 'siteId', 'birthDate', 'education', 'startDate', 'phoneWa', 'mcuDate', 'clinic', 'note']);
+  object(body, ['name', 'category', 'boronganType', 'position', 'siteId', 'birthDate', 'education', 'startDate', 'phoneWa', 'mcuDate', 'clinic', 'note']);
   const reg = await prisma.registration.findUnique({ where: { id } });
   ensure(reg, 'Pendaftaran tidak ditemukan.', 404);
   ensure(reg.status === 'MENUNGGU', 'Pendaftaran sudah diputuskan.', 409);
@@ -210,6 +213,7 @@ export async function approveRegistration(user, id, body) {
     gender: reg.gender ?? undefined,
     education: education ?? undefined,
     category: body.category ?? reg.category,
+    boronganType: body.boronganType || undefined,
     position: body.position ?? reg.position,
     phoneWa: body.phoneWa ?? reg.phoneWa,
     emergencyName: reg.emergencyName,
@@ -227,6 +231,7 @@ export async function approveRegistration(user, id, body) {
   return prisma.$transaction(async (tx) => {
     const site = await siteExists(tx, siteId);
     ensure(site.isActive, 'Site tujuan tidak aktif.');
+    checkSiteRules(v, site.code);
     const now = new Date();
     await claim(tx, id, { status: 'DISETUJUI', decidedById: user.id, decidedByName: actorName(user), decidedAt: now, decisionNote: note });
 
@@ -238,7 +243,7 @@ export async function approveRegistration(user, id, body) {
       person = await tx.personnel.update({
         where: { id: existing.id },
         data: {
-          name: v.name, birthDate: v.birthDate, gender: v.gender, education: v.education, category: v.category, position: v.position, phoneWa: v.phoneWa,
+          name: v.name, birthDate: v.birthDate, gender: v.gender, education: v.education, category: v.category, boronganType: v.boronganType, position: v.position, phoneWa: v.phoneWa,
           emergencyName: v.emergencyName, emergencyPhone: v.emergencyPhone, emergencyRelation: v.emergencyRelation,
           ktpAddressEnc: encrypt(sensitive.ktpAddress), startDate: v.startDate, currentSiteId: siteId, isFormer: false, workStatus: 'MCU',
           foremanId: null,
@@ -253,6 +258,7 @@ export async function approveRegistration(user, id, body) {
     await tx.placement.create({
       data: { personnelId: person.id, siteId, position: v.position, startDate: v.startDate, status: 'ACTIVE', notes: `Pendaftaran ${reg.number}`, createdBy: user.id },
     });
+    await assignNrp(tx, person.id, site, v.startDate);
     if (reg.ktpFileId) {
       await tx.fileObject.update({ where: { id: reg.ktpFileId }, data: { entityType: 'PERSONNEL', entityId: person.id, siteId } });
       await tx.personnel.update({ where: { id: person.id }, data: { ktpFileId: reg.ktpFileId } });

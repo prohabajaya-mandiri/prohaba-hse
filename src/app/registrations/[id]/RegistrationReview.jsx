@@ -7,7 +7,7 @@ import { Badge, Card, FormFields, useSubmit } from '@/components/ui';
 import { useDialog } from '@/components/DialogProvider';
 import { formatDate, iso } from '@/lib/dates';
 import { labelOf } from '@/lib/labels';
-import { CATEGORIES, CATEGORY_LABELS } from '@/lib/domain/personnel';
+import { BORONGAN_TYPES, CATEGORIES, categoryAllowed, CATEGORY_LABELS } from '@/lib/domain/personnel';
 import { EDUCATION_LEVELS, mcuIso } from '@/lib/domain/registration';
 
 const ICON = { ok: [CheckCircle2, 'var(--green-600)'], warn: [AlertTriangle, 'var(--yellow-700)'], danger: [XCircle, 'var(--red-600)'] };
@@ -21,7 +21,7 @@ export default function RegistrationReview({ reg }) {
   const { showPrompt } = useDialog();
   const [result, setResult] = useState(null);
   const [v, setV] = useState({
-    name: reg.name, category: reg.category, position: reg.position, siteId: reg.siteId, birthDate: iso(reg.birthDate),
+    name: reg.name, category: reg.category, boronganType: '', position: reg.position, siteId: reg.siteId, birthDate: iso(reg.birthDate),
     education: reg.education ?? '', startDate: iso(reg.startDate), phoneWa: reg.phoneWa, mcuDate: reg.mcuDate ? iso(reg.mcuDate) : mcuIso(iso(reg.startDate)), clinic: reg.defaultClinic, note: '',
   });
   const pending = reg.status === 'MENUNGGU' && !result;
@@ -115,7 +115,8 @@ export default function RegistrationReview({ reg }) {
               { name: 'name', label: 'Nama lengkap', required: true },
               { name: 'birthDate', label: 'Tanggal lahir', type: 'date', required: true },
               { name: 'education', label: 'Pendidikan', type: 'select', options: EDUCATION_LEVELS.map((e) => [e, e]) },
-              { name: 'category', label: 'Kategori', type: 'select', options: CATEGORIES.map((c) => [c, CATEGORY_LABELS[c]]), required: true, noEmpty: true },
+              { name: 'category', label: 'Kategori', type: 'select', options: CATEGORIES.filter((c) => categoryAllowed(c, reg.sites.find((s) => s.id === v.siteId)?.code) || c === v.category).map((c) => [c, CATEGORY_LABELS[c]]), required: true, noEmpty: true },
+              { name: 'boronganType', label: 'Jenis borongan', type: 'select', options: BORONGAN_TYPES, hidden: (x) => x.category !== 'BORONGAN' },
               { name: 'position', label: 'Jabatan/Keahlian', required: true },
               { name: 'siteId', label: 'Site', type: 'select', options: reg.sites.map((s) => [s.id, `${s.code} — ${s.name}`]), required: true, noEmpty: true },
               { name: 'phoneWa', label: 'No WhatsApp', type: 'tel', required: true },

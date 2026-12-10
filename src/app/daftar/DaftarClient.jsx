@@ -5,7 +5,7 @@ import Image from 'next/image';
 import { CheckCircle2, Send } from 'lucide-react';
 import KtpCapture from '@/components/KtpCapture';
 import { formatDate } from '@/lib/dates';
-import { CATEGORIES, CATEGORY_LABELS, nikInfo } from '@/lib/domain/personnel';
+import { CATEGORIES, categoryAllowed, CATEGORY_LABELS, nikInfo } from '@/lib/domain/personnel';
 import { ageOn, EDUCATION_LEVELS, localTodayIso } from '@/lib/domain/registration';
 
 const EMPTY = {
@@ -121,7 +121,7 @@ export default function DaftarClient({ sites }) {
                 <label className="form-label required" htmlFor="r-category">Kategori</label>
                 <select id="r-category" className="form-select" value={v.category} onChange={set('category')} required>
                   <option value="">— Pilih —</option>
-                  {CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}
+                  {CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}{categoryAllowed(c, null) ? '' : ' (khusus site Tabang)'}</option>)}
                 </select>
               </div>
               <div className="form-group">

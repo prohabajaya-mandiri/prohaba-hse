@@ -10,7 +10,7 @@ import { useDialog } from '@/components/DialogProvider';
 import { formatDate, todayIso } from '@/lib/dates';
 import { idr, labelOf } from '@/lib/labels';
 import { DISCUSSED_SCENARIO, RECOMMENDATION_ACTIONS } from '@/lib/domain/hrd';
-import { CATEGORIES, WORK_STATUSES } from '@/lib/domain/personnel';
+import { categoriesFor, WORK_STATUSES } from '@/lib/domain/personnel';
 
 const GROUPS = ['DIRUMAHKAN', 'MUTASI', 'DIBERHENTIKAN'];
 
@@ -102,7 +102,7 @@ export default function HrdClient({ sites, board, scenarios }) {
 
       <FilterBar filters={[
         { name: 'siteId', label: 'Site', type: 'select', options: sites.map((s) => [s.id, s.code]) },
-        { name: 'category', label: 'Kategori', type: 'select', options: CATEGORIES },
+        { name: 'category', label: 'Kategori', type: 'select', options: categoriesFor(sites.map((s) => s.code)) },
         { name: 'workStatus', label: 'Status kerja', type: 'select', options: WORK_STATUSES },
       ]}>
         <div className="form-group"><label className="form-label">Cari</label><input className="form-input" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Nama / kode" /></div>

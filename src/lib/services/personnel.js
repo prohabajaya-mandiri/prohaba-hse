@@ -5,16 +5,18 @@ import { audit, diff } from '../audit.js';
 import { decrypt, encrypt, lookupHash, maskAccount, maskNik } from '../crypto.js';
 import { daysBetween, iso, today } from '../dates.js';
 import { nextNumber } from '../sequence.js';
-import { BLOOD_TYPES, CATEGORIES, CATEGORY_LABELS, normalizeCategory, EMPLOYMENT_TYPES, IMPORT_COLUMNS, INACTIVE_STATUSES, MARITAL, WORK_STATUSES, mapImportRow, normalizeImportRow, tenure } from '../domain/personnel.js';
+import { usesNrp } from '../domain/nrp.js';
+import { BLOOD_TYPES, BORONGAN_TYPES, CATEGORIES, categoryAllowed, CATEGORY_LABELS, identityMayFollow, nameKey, normalizeCategory, EMPLOYMENT_TYPES, IMPORT_COLUMNS, INACTIVE_STATUSES, MARITAL, WORK_STATUSES, mapImportRow, normalizeImportRow, tenure } from '../domain/personnel.js';
 import { fitness } from '../domain/mcu.js';
 import { getSetting } from '../settings.js';
-import { bankAccount as parseBankAccount, bool, choice, ensure, InputError, nik as parseNik, nip as parseNip, npwp as parseNpwp, object, optionalChoice, optionalDate, optionalId, text } from '../validation.js';
+import { bankAccount as parseBankAccount, bool, choice, ensure, InputError, nik as parseNik, nip as parseNip, nrp as parseNrp, npwp as parseNpwp, object, optionalChoice, optionalDate, optionalId, text } from '../validation.js';
 import { attachFiles, requireSite, scopedPersonnel, siteExists } from './common.js';
+import { assignNrp } from './nrp.js';
 
 const EDITABLE = [
-  'nik', 'nip', 'name', 'birthPlace', 'birthDate', 'gender', 'maritalStatus', 'education', 'major', 'phoneWa',
+  'nik', 'nip', 'nrp', 'name', 'birthPlace', 'birthDate', 'gender', 'maritalStatus', 'education', 'major', 'phoneWa',
   'emergencyName', 'emergencyPhone', 'emergencyRelation', 'ktpAddress', 'domicileAddress', 'originRegion',
-  'category', 'position', 'siteId', 'startDate', 'employmentType', 'contractEndDate', 'npwp', 'bpjsKesehatan', 'bpjsKetenagakerjaan', 'bloodType',
+  'category', 'boronganType', 'position', 'siteId', 'startDate', 'employmentType', 'contractEndDate', 'npwp', 'bpjsKesehatan', 'bpjsKetenagakerjaan', 'bloodType',
   'medicalHistory', 'shirtSize', 'shoeSize', 'bankName', 'bankAccount', 'bankAccountName', 'foremanId', 'ocrVerified',
 ];
 
@@ -22,9 +24,10 @@ const EDITABLE = [
  * Validasi & normalisasi input personel. `existing` diisi saat edit.
  * `errors` (array) diisi bila ingin mengumpulkan seluruh kesalahan sekaligus (import Excel);
  * tanpa `errors`, kesalahan pertama langsung dilempar.
+ * `lateIdentity`: NIK & alamat KTP yang kosong dilewati (lihat identityMayFollow); bila diisi tetap divalidasi.
  * Rekening (nama bank, no rekening, pemilik) selalu opsional untuk semua kategori; bila diisi, formatnya divalidasi.
  */
-export function parsePersonnel(body, existing = null, { user = null, errors = null } = {}) {
+export function parsePersonnel(body, existing = null, { user = null, errors = null, lateIdentity = false } = {}) {
   object(body, EDITABLE);
   const f = (fn) => {
     try {
@@ -55,6 +58,7 @@ export function parsePersonnel(body, existing = null, { user = null, errors = nu
       ensure(CATEGORIES.includes(c), 'Kategori tidak valid (pilihan: ' + CATEGORIES.map((k) => CATEGORY_LABELS[k]).join(', ') + ').');
       return c;
     }),
+    boronganType: f(() => optionalChoice(body.boronganType, BORONGAN_TYPES, 'Jenis borongan')),
     position: f(() => text(body.position, 'Jabatan', 100)),
     startDate: f(() => optionalDate(body.startDate, 'Tanggal mulai')),
     bpjsKesehatan: f(() => text(body.bpjsKesehatan, 'BPJS Kesehatan', 30, true)),
@@ -81,14 +85,16 @@ export function parsePersonnel(body, existing = null, { user = null, errors = nu
   }
   // NIP: undefined = tidak diubah. Opsional agar data lama tetap dapat disimpan sebelum NIP-nya dilengkapi.
   if (!existing || body.nip !== undefined) v.nip = f(() => parseNip(body.nip));
+  if (!existing || body.nrp !== undefined) v.nrp = f(() => parseNrp(body.nrp));
   // Field sensitif: undefined = tidak diubah (form edit tidak menampilkan nilai terbuka).
   const sensitive = {};
-  if (!existing || body.nik !== undefined) sensitive.nik = f(() => parseNik(body.nik));
-  if (!existing || body.ktpAddress !== undefined) sensitive.ktpAddress = f(() => text(body.ktpAddress, 'Alamat KTP', 500));
+  if ((!existing && !lateIdentity) || body.nik !== undefined) sensitive.nik = f(() => parseNik(body.nik));
+  if ((!existing && !lateIdentity) || body.ktpAddress !== undefined) sensitive.ktpAddress = f(() => text(body.ktpAddress, 'Alamat KTP', 500));
   if (body.npwp !== undefined) sensitive.npwp = f(() => parseNpwp(body.npwp));
   if (body.bankAccount !== undefined) sensitive.bankAccount = f(() => parseBankAccount(body.bankAccount));
   if (body.medicalHistory !== undefined) sensitive.medicalHistory = f(() => text(body.medicalHistory, 'Riwayat penyakit', 1000, true));
   if (v.category !== 'MANPOWER') v.foremanId = null;
+  if (v.category !== 'BORONGAN') v.boronganType = null;
   return { v, sensitive };
 }
 
@@ -116,6 +122,18 @@ async function checkNip(db, nip, exceptId = null) {
   if (dup && dup.id !== exceptId) throw new InputError(`NIP ${nip} sudah dipakai oleh ${dup.name}.`, 409);
 }
 
+async function checkNrp(db, nrp, exceptId = null) {
+  if (!nrp) return;
+  const dup = await db.personnel.findUnique({ where: { nrp }, select: { id: true, name: true } });
+  if (dup && dup.id !== exceptId) throw new InputError(`NRP ${nrp} sudah dipakai oleh ${dup.name}.`, 409);
+}
+
+/** Borongan & NRP hanya berlaku di site Tabang. Nilai lama personel yang sudah pindah site tetap boleh disimpan. */
+export function checkSiteRules(v, siteCode, existing = null) {
+  ensure(v.category === existing?.category || categoryAllowed(v.category, siteCode), 'Kategori Borongan hanya untuk site Tabang.');
+  ensure(!v.nrp || v.nrp === existing?.nrp || usesNrp(siteCode), 'NRP hanya untuk site Tabang.');
+}
+
 async function checkForeman(db, foremanId, selfId) {
   if (!foremanId) return;
   ensure(foremanId !== selfId, 'Personel tidak dapat menjadi mandor dirinya sendiri.');
@@ -127,9 +145,11 @@ export async function createPersonnel(user, body, ktpFile) {
   const siteId = requireSite(user, body.siteId);
   const { v, sensitive } = parsePersonnel(body, null, { user });
   return prisma.$transaction(async (tx) => {
-    await siteExists(tx, siteId);
+    const site = await siteExists(tx, siteId);
+    checkSiteRules(v, site.code);
     await checkDuplicate(tx, sensitive.nik);
     await checkNip(tx, v.nip);
+    await checkNrp(tx, v.nrp);
     await checkForeman(tx, v.foremanId);
     const code = await nextNumber(tx, 'personnel', 'PJM-', 6);
     const person = await tx.personnel.create({
@@ -138,8 +158,9 @@ export async function createPersonnel(user, body, ktpFile) {
     await tx.placement.create({
       data: { personnelId: person.id, siteId, position: v.position, startDate: v.startDate ?? today(), status: 'ACTIVE', notes: 'Penempatan awal', createdBy: user.id },
     });
+    const nrp = await assignNrp(tx, person.id, site, v.startDate ?? today());
     if (ktpFile) await saveKtp(tx, user, person, ktpFile);
-    await audit(tx, user, { action: 'CREATE', module: 'personnel', recordId: person.id, siteId, after: { ...v, code, nik: maskNik(sensitive.nik.slice(-4)) } });
+    await audit(tx, user, { action: 'CREATE', module: 'personnel', recordId: person.id, siteId, after: { ...v, nrp, code, nik: maskNik(sensitive.nik.slice(-4)) } });
     return { id: person.id, code };
   }, { timeout: 20000 });
 }
@@ -159,6 +180,9 @@ export async function updatePersonnel(user, id, body, ktpFile) {
   return prisma.$transaction(async (tx) => {
     if (sensitive.nik) await checkDuplicate(tx, sensitive.nik, id);
     await checkNip(tx, v.nip, id);
+    await checkNrp(tx, v.nrp, id);
+    const site = existing.currentSiteId ? await siteExists(tx, existing.currentSiteId) : null;
+    checkSiteRules(v, site?.code, existing);
     await checkForeman(tx, v.foremanId, id);
     const enc = encryptSensitive(sensitive);
     await tx.personnel.update({ where: { id }, data: { ...v, ...enc } });
@@ -189,6 +213,7 @@ export function personnelWhere(user, f = {}) {
   else if (f.employmentType && EMPLOYMENT_TYPES.includes(f.employmentType)) where.employmentType = f.employmentType;
   if (f.nip === 'NONE') where.nip = null;
   else if (f.nip === 'SET') where.nip = { not: null };
+  if (f.nik === 'NONE') where.nikHash = null;
   if (f.former === '1') where.isFormer = true;
   else if (f.former !== 'all') where.isFormer = false;
   if (f.q) {
@@ -196,7 +221,7 @@ export function personnelWhere(user, f = {}) {
     const nikLike = /^\d{16}$/.test(q);
     where.OR = nikLike
       ? [{ nikHash: lookupHash(q) }]
-      : [{ name: { contains: q, mode: 'insensitive' } }, { nip: { contains: q, mode: 'insensitive' } }, { code: { contains: q, mode: 'insensitive' } }, { position: { contains: q, mode: 'insensitive' } }, ...(/^\d{4}$/.test(q) ? [{ nikLast4: q }] : [])];
+      : [{ name: { contains: q, mode: 'insensitive' } }, { nip: { contains: q, mode: 'insensitive' } }, { nrp: { contains: q } }, { code: { contains: q, mode: 'insensitive' } }, { position: { contains: q, mode: 'insensitive' } }, ...(/^\d{4}$/.test(q) ? [{ nikLast4: q }] : [])];
   }
   return where;
 }
@@ -208,7 +233,7 @@ export async function listPersonnel(user, f, { skip = 0, take = 50 } = {}) {
       where, skip, take,
       orderBy: [{ name: 'asc' }],
       select: {
-        id: true, code: true, nip: true, name: true, nikLast4: true, category: true, position: true, workStatus: true, isFormer: true, phoneWa: true,
+        id: true, code: true, nip: true, nrp: true, name: true, nikLast4: true, category: true, boronganType: true, position: true, workStatus: true, isFormer: true, phoneWa: true,
         startDate: true, employmentType: true, contractEndDate: true,
         placements: { where: { endDate: { not: null } }, orderBy: { endDate: 'desc' }, take: 1, select: { endDate: true } },
         currentSite: { select: { code: true, name: true } },
@@ -303,7 +328,7 @@ export function importTemplate() {
   const ws = XLSX.utils.aoa_to_sheet([IMPORT_COLUMNS.map(([, h, req]) => h + requiredMark(req))]);
   ws['!cols'] = IMPORT_COLUMNS.map(([, h]) => ({ wch: Math.max(16, h.length + 3) }));
   // Kolom identitas berupa teks agar Excel tidak mengubah 16 digit / menghapus angka 0 di depan.
-  const textCols = new Set(['nik', 'nip', 'npwp', 'bankAccount', 'phoneWa', 'emergencyPhone', 'bpjsKesehatan', 'bpjsKetenagakerjaan']);
+  const textCols = new Set(['nik', 'nip', 'nrp', 'npwp', 'bankAccount', 'phoneWa', 'emergencyPhone', 'bpjsKesehatan', 'bpjsKetenagakerjaan']);
   IMPORT_COLUMNS.forEach(([field], c) => {
     if (!textCols.has(field)) return;
     for (let r = 1; r <= 1000; r++) ws[XLSX.utils.encode_cell({ r, c })] = { t: 's', v: '', z: '@' };
@@ -318,12 +343,16 @@ export function importTemplate() {
     ['Isian rekening yang tidak valid tidak menggagalkan baris: rekening dilewati dan diberi peringatan, lengkapi kemudian lewat Edit personel.'],
     ['Tanggal boleh YYYY-MM-DD, DD/MM/YYYY, DD-MM-YYYY, atau format tanggal Excel.'],
     ['Format kolom NIK, NIP, NPWP dan No Rekening sebagai Text agar digit tidak berubah (template ini sudah diatur).'],
-    ['Kategori: Staff / Harian Kantor / Harian Mandor. Jenis kelamin: L/P (Laki-laki/Perempuan). Status nikah: Menikah / Belum menikah / Cerai.'],
+    ['Kategori: Staff / Harian Kantor / Harian Mandor / Borongan (khusus site Tabang, isi juga Jenis Borongan: Baja / Alumunium).'],
+    ['NRP khusus site Tabang. Kosongkan agar dibuat otomatis dari Tanggal Mulai.'],
+    ['Jenis kelamin: L/P (Laki-laki/Perempuan). Status nikah: Menikah / Belum menikah / Cerai.'],
     ['Status Kepegawaian: PKWT (kontrak) / PKWTT (tetap) — hanya diproses bila import dilakukan oleh HRD / HO HSE. Akhir Kontrak hanya untuk PKWT.'],
     ['NPWP 15 digit (format lama) atau 16 digit (NIK/NPWP baru); titik dan strip boleh disertakan.'],
     ['NIP opsional dan bebas format (disimpan apa adanya), tetapi tidak boleh sama dengan NIP personel lain.'],
     ['Kode Site mengacu Master Site. NIP Mandor = NIP personel mandor (opsional, khusus Harian Mandor).'],
     ['NIK yang sudah terdaftar tidak akan membuat profil baru.'],
+    ['Khusus site Tabang, HO HSE boleh mengosongkan NIK & Alamat KTP bila NRP diisi; lengkapi kemudian lewat Edit personel.'],
+    ['Status Kerja: kosong = Active. Non Aktif = tersimpan tanpa penempatan aktif.'],
   ]);
   info['!cols'] = [{ wch: 120 }];
   XLSX.utils.book_append_sheet(wb, info, 'Petunjuk');
@@ -345,9 +374,15 @@ async function validateImport(user, rawRows) {
   const nips = mapped.map((r) => (r.nip ? ref(r.nip) : null)).filter(Boolean);
   const nipTaken = new Map((await prisma.personnel.findMany({ where: { nip: { in: nips } }, select: { nip: true, name: true } })).map((p) => [p.nip, p.name]));
   const seenNip = new Map();
+  const nrps = mapped.map((r) => (r.nrp ? ref(r.nrp) : null)).filter(Boolean);
+  const nrpTaken = new Map((await prisma.personnel.findMany({ where: { nrp: { in: nrps } }, select: { nrp: true, name: true } })).map((p) => [p.nrp, p.name]));
+  const seenNrp = new Map();
+  // Tanpa NIK, orang yang sama hanya bisa dikenali dari NRP dan namanya.
+  const activeNames = new Map((await prisma.personnel.findMany({ select: { name: true, currentSiteId: true } })).map((p) => [p.currentSiteId + nameKey(p.name), p.name]));
   for (const [index, row] of mapped.entries()) {
     const { body: normalized, errors, warnings } = normalizeImportRow(row);
-    const { siteCode, foremanRef, ...body } = normalized;
+    const { siteCode, foremanRef, workStatus = 'ACTIVE', ...body } = normalized;
+    if (!['ACTIVE', 'NONAKTIF'].includes(workStatus)) errors.push('Status kerja pada import hanya Active atau Non Aktif.');
     // Rekening tidak pernah menggagalkan baris import: isian yang tidak valid dilewati dengan peringatan.
     for (const [k, label, check] of [
       ['bankName', 'Nama bank', (x) => x.length <= 60],
@@ -380,19 +415,38 @@ async function validateImport(user, rawRows) {
       if (fid) body.foremanId = fid;
       else errors.push(`Mandor dengan NIP "${foremanRef}" tidak ditemukan.`);
     }
-    const result = parsePersonnel(body, null, { user, errors });
-    if (!errors.length) parsed = { ...result, siteId };
+    const site = { id: siteId, code: String(siteCode ?? '').toUpperCase() };
+    const lateIdentity = identityMayFollow(user.role, site.code, body.nrp);
+    const result = parsePersonnel(body, null, { user, errors, lateIdentity });
+    if (lateIdentity && !body.nik) {
+      const same = activeNames.get(siteId + nameKey(body.name));
+      if (same && !nrpTaken.has(body.nrp)) errors.push(`${same} sudah ada di site ${site.code}. Isi NIK bila memang orang yang berbeda.`);
+      warnings.push('NIK belum diisi — lengkapi lewat Edit personel.');
+    }
+    if (lateIdentity && !body.ktpAddress) warnings.push('Alamat KTP belum diisi.');
+    if (siteId) {
+      try {
+        checkSiteRules(result.v, site.code);
+      } catch (e) {
+        errors.push(e.message);
+      }
+    }
+    if (!errors.length) parsed = { ...result, siteId, site, workStatus };
     let duplicate = null;
     if (parsed) {
       const nik = parsed.sensitive.nik;
-      if (seen.has(nik)) errors.push(`NIK ganda dengan baris ${seen.get(nik) + 2}.`);
-      seen.set(nik, index);
-      const dup = await prisma.personnel.findUnique({ where: { nikHash: lookupHash(nik) }, select: { name: true, nip: true } });
+      if (nik && seen.has(nik)) errors.push(`NIK ganda dengan baris ${seen.get(nik) + 2}.`);
+      if (nik) seen.set(nik, index);
+      const dup = nik && await prisma.personnel.findUnique({ where: { nikHash: lookupHash(nik) }, select: { name: true, nip: true } });
       if (dup) duplicate = personLabel(dup);
       const nip = parsed.v.nip;
       if (nip && seenNip.has(nip)) errors.push(`NIP ganda dengan baris ${seenNip.get(nip) + 2}.`);
       if (nip) seenNip.set(nip, index);
       if (nip && !dup && nipTaken.has(nip)) errors.push(`NIP ${nip} sudah dipakai oleh ${nipTaken.get(nip)}.`);
+      const nrp = parsed.v.nrp;
+      if (nrp && seenNrp.has(nrp)) errors.push(`NRP ganda dengan baris ${seenNrp.get(nrp) + 2}.`);
+      if (nrp) seenNrp.set(nrp, index);
+      if (nrp && !dup && nrpTaken.has(nrp)) errors.push(`NRP ${nrp} sudah dipakai oleh ${nrpTaken.get(nrp)}.`);
     }
     results.push({ row: index + 2, name: body.name ?? '-', nik: body.nik ? maskNik(String(body.nik).slice(-4)) : '-', siteCode: siteCode ?? '-', category: body.category ?? '-', errors, warnings, duplicate, parsed });
   }
@@ -418,11 +472,15 @@ export async function importCommit(user, rows) {
   ensure(ok.length > 0, 'Tidak ada baris valid untuk disimpan.');
   const created = await prisma.$transaction(async (tx) => {
     const codes = [];
-    for (const r of ok) {
-      const { v, sensitive } = r.parsed;
+    // NRP dari file disimpan lebih dulu agar nomor otomatis tidak mengambil nomor yang sudah tertulis.
+    for (const r of [...ok.filter((x) => x.parsed.v.nrp), ...ok.filter((x) => !x.parsed.v.nrp)]) {
+      const { v, sensitive, workStatus } = r.parsed;
+      const inactive = INACTIVE_STATUSES.includes(workStatus);
+      const startDate = v.startDate ?? today();
       const code = await nextNumber(tx, 'personnel', 'PJM-', 6);
-      const person = await tx.personnel.create({ data: { ...v, ...encryptSensitive(sensitive), code, initialSiteId: r.parsed.siteId, currentSiteId: r.parsed.siteId } });
-      await tx.placement.create({ data: { personnelId: person.id, siteId: r.parsed.siteId, position: v.position, startDate: v.startDate ?? today(), status: 'ACTIVE', notes: 'Import Excel', createdBy: user.id } });
+      const person = await tx.personnel.create({ data: { ...v, ...encryptSensitive(sensitive), code, workStatus, isFormer: inactive, initialSiteId: r.parsed.siteId, currentSiteId: r.parsed.siteId } });
+      await tx.placement.create({ data: { personnelId: person.id, siteId: r.parsed.siteId, position: v.position, startDate, ...(inactive ? { status: 'ENDED', endDate: startDate, endReason: 'LAINNYA', notes: 'Import Excel — non aktif' } : { status: 'ACTIVE', notes: 'Import Excel' }), createdBy: user.id } });
+      await assignNrp(tx, person.id, r.parsed.site, startDate);
       codes.push(code);
     }
     await audit(tx, user, { action: 'IMPORT', module: 'personnel', note: `Import ${codes.length} personel (${results.length - ok.length} baris dilewati)`, after: { codes } });
@@ -445,10 +503,10 @@ export async function exportPersonnel(user, f) {
   const data = rows.map((p) => {
     const ktp = ktpAll || canSeeSensitive(user, 'KTP', p.currentSiteId);
     return {
-      NIP: p.nip, NIK: ktp ? decrypt(p.nikEnc) : maskNik(p.nikLast4), Nama: p.name, 'Tempat Lahir': p.birthPlace, 'Tanggal Lahir': iso(p.birthDate),
+      NIP: p.nip, NRP: p.nrp, NIK: ktp ? decrypt(p.nikEnc) : maskNik(p.nikLast4), Nama: p.name, 'Tempat Lahir': p.birthPlace, 'Tanggal Lahir': iso(p.birthDate),
       'Jenis Kelamin': p.gender, 'Status Nikah': p.maritalStatus, Pendidikan: p.education, Jurusan: p.major, 'No WA': p.phoneWa,
       'Kontak Darurat': p.emergencyName, 'No Kontak Darurat': p.emergencyPhone, 'Alamat KTP': ktp ? decrypt(p.ktpAddressEnc) : '[dibatasi]',
-      'Alamat Domisili': p.domicileAddress, 'Asal Daerah': p.originRegion, Kategori: CATEGORY_LABELS[p.category] ?? p.category, Jabatan: p.position, Site: p.currentSite?.code,
+      'Alamat Domisili': p.domicileAddress, 'Asal Daerah': p.originRegion, Kategori: CATEGORY_LABELS[p.category] ?? p.category, 'Jenis Borongan': p.boronganType, Jabatan: p.position, Site: p.currentSite?.code,
       'Tanggal Mulai': iso(p.startDate), 'Masa Kerja': tenure(p.startDate, tenureEnd(p, now))?.label ?? '',
       'Status Kepegawaian': p.employmentType, 'Akhir Kontrak': iso(p.contractEndDate), 'Status Kerja': p.workStatus,
       NPWP: p.npwpEnc ? (ktp ? decrypt(p.npwpEnc) : '[dibatasi]') : '', 'BPJS Kesehatan': p.bpjsKesehatan, 'BPJS Ketenagakerjaan': p.bpjsKetenagakerjaan,

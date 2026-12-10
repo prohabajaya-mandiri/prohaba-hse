@@ -70,7 +70,7 @@ export async function runReminders(now = today()) {
   // Roster: jadwal cuti mendekat / terlewat.
   const [placements, policies] = await Promise.all([
     prisma.placement.findMany({
-      where: { status: 'ACTIVE' },
+      where: { status: 'ACTIVE', personnel: { isFormer: false } },
       include: { personnel: { select: { id: true, name: true, category: true, maritalStatus: true, leaves: { where: { status: { in: ['SELESAI', 'BERJALAN', 'RENCANA'] } }, orderBy: { startDate: 'desc' }, take: 5 } } } },
     }),
     prisma.rosterPolicy.findMany({ where: { isActive: true } }),

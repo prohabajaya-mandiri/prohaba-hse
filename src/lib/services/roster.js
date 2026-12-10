@@ -45,9 +45,9 @@ export async function savePolicy(user, policyId, body) {
 export async function rosterBoard(user, f) {
   const now = today();
   const threshold = (await getSetting('reminder.thresholds')).roster;
-  const where = { status: 'ACTIVE', ...siteFilter(user, f.siteId) };
-  if (f.category) where.personnel = { category: f.category };
-  if (f.q) where.personnel = { ...(where.personnel ?? {}), name: { contains: String(f.q).slice(0, 80), mode: 'insensitive' } };
+  const where = { status: 'ACTIVE', personnel: { isFormer: false }, ...siteFilter(user, f.siteId) };
+  if (f.category) where.personnel.category = f.category;
+  if (f.q) where.personnel = { ...where.personnel, name: { contains: String(f.q).slice(0, 80), mode: 'insensitive' } };
   const [placements, policies] = await Promise.all([
     prisma.placement.findMany({
       where, take: 500, orderBy: { personnel: { name: 'asc' } },

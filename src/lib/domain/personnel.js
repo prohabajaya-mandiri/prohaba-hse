@@ -1,19 +1,29 @@
 // Kode MANPOWER dipertahankan (dipakai data lama & API integrasi ERP Center); tampil sebagai "Harian Mandor".
-export const CATEGORIES = ['STAFF', 'HARIAN_KANTOR', 'MANPOWER'];
-export const CATEGORY_LABELS = { STAFF: 'Staff', HARIAN_KANTOR: 'Harian Kantor', MANPOWER: 'Harian Mandor' };
+export const CATEGORIES = ['STAFF', 'HARIAN_KANTOR', 'MANPOWER', 'BORONGAN'];
+export const CATEGORY_LABELS = { STAFF: 'Staff', HARIAN_KANTOR: 'Harian Kantor', MANPOWER: 'Harian Mandor', BORONGAN: 'Borongan' };
+// Borongan hanya ada di site Tabang.
+const BORONGAN_SITES = ['TBG'];
+export const BORONGAN_TYPES = ['Baja', 'Alumunium'];
+export const categoryAllowed = (category, siteCode) => category !== 'BORONGAN' || BORONGAN_SITES.includes(siteCode);
+export const categoriesFor = (siteCodes) => CATEGORIES.filter((c) => siteCodes.some((code) => categoryAllowed(c, code)));
 /** Terima kode maupun label kategori (mis. "Harian Mandor" / HARIAN_MANDOR → MANPOWER). */
 export function normalizeCategory(v) {
   if (v === undefined || v === null || v === '') return v;
   const key = String(v).toUpperCase().replace(/[^A-Z]/g, '');
   return CATEGORY_ALIASES[key] ?? String(v).toUpperCase();
 }
-const CATEGORY_ALIASES = { STAFF: 'STAFF', STAF: 'STAFF', HARIANKANTOR: 'HARIAN_KANTOR', HARIANMANDOR: 'MANPOWER', MANPOWER: 'MANPOWER' };
-export const WORK_STATUSES = ['ACTIVE', 'CUTI', 'SAKIT', 'MCU', 'RESIGN', 'PHK', 'DIRUMAHKAN', 'MUTASI'];
+const CATEGORY_ALIASES = { STAFF: 'STAFF', STAF: 'STAFF', HARIANKANTOR: 'HARIAN_KANTOR', HARIANMANDOR: 'MANPOWER', MANPOWER: 'MANPOWER', BORONGAN: 'BORONGAN' };
+export const WORK_STATUSES = ['ACTIVE', 'CUTI', 'SAKIT', 'MCU', 'RESIGN', 'PHK', 'DIRUMAHKAN', 'MUTASI', 'NONAKTIF'];
 export const MARITAL = ['MENIKAH', 'BELUM_MENIKAH', 'CERAI'];
 export const MARITAL_LABELS = { MENIKAH: 'Menikah', BELUM_MENIKAH: 'Belum menikah', CERAI: 'Cerai' };
 export const BLOOD_TYPES = ['A', 'B', 'AB', 'O'];
-// Status yang menjadikan personel "mantan" (isFormer).
-export const INACTIVE_STATUSES = ['RESIGN', 'PHK'];
+// Status yang mengeluarkan personel dari daftar aktif (isFormer). NONAKTIF = tidak bekerja dulu, mis. UNFIT.
+export const INACTIVE_STATUSES = ['RESIGN', 'PHK', 'NONAKTIF'];
+// NIK & alamat KTP boleh menyusul hanya lewat import HO HSE untuk site ini, dengan NRP sebagai pengenal.
+const LATE_IDENTITY_SITES = ['TBG'];
+export const identityMayFollow = (role, siteCode, nrp) => role === 'HO_HSE' && LATE_IDENTITY_SITES.includes(siteCode) && Boolean(nrp);
+/** Nama untuk perbandingan longgar: tanpa gelar titik, spasi dan besar-kecil huruf. */
+export const nameKey = (name) => String(name ?? '').toLowerCase().replace(/[^a-z]/g, '');
 
 // Status kepegawaian sesuai UU Ketenagakerjaan / PP 35/2021:
 // PKWT = kontrak waktu tertentu (memiliki tanggal akhir kontrak), PKWTT = karyawan tetap.
@@ -43,6 +53,7 @@ export function tenure(start, end = new Date()) {
 export const IMPORT_COLUMNS = [
   ['nik', 'NIK', true, ['No KTP', 'Nomor KTP', 'NIK KTP']],
   ['nip', 'NIP', false, ['Nomor Induk Pegawai', 'No Induk Pegawai', 'NIP Karyawan', 'No Pegawai']],
+  ['nrp', 'NRP (khusus Tabang)', false, ['Nomor Registrasi Personel']],
   ['name', 'Nama', true, ['Nama Lengkap', 'Nama Karyawan', 'Nama Personel']],
   ['birthPlace', 'Tempat Lahir'],
   ['birthDate', 'Tanggal Lahir (YYYY-MM-DD)', false, ['Tgl Lahir']],
@@ -57,9 +68,11 @@ export const IMPORT_COLUMNS = [
   ['ktpAddress', 'Alamat KTP', true, ['Alamat', 'Alamat Sesuai KTP']],
   ['domicileAddress', 'Alamat Domisili', false, ['Domisili']],
   ['originRegion', 'Asal Daerah'],
-  ['category', 'Kategori (Staff/Harian Kantor/Harian Mandor)', true],
+  ['category', 'Kategori (Staff/Harian Kantor/Harian Mandor/Borongan)', true],
+  ['boronganType', 'Jenis Borongan (Baja/Alumunium)'],
   ['position', 'Jabatan', true, ['Posisi']],
   ['siteCode', 'Kode Site', true, ['Site']],
+  ['workStatus', 'Status Kerja (Active/Non Aktif)'],
   ['startDate', 'Tanggal Mulai (YYYY-MM-DD)', false, ['Tanggal Masuk', 'Tgl Masuk', 'Tanggal Bergabung', 'TMT', 'Tgl Mulai']],
   ['employmentType', 'Status Kepegawaian (PKWT/PKWTT)', false, ['Status Karyawan', 'Status Kontrak', 'PKWT/PKWTT']],
   ['contractEndDate', 'Akhir Kontrak PKWT (YYYY-MM-DD)', false, ['Akhir Kontrak', 'Tanggal Akhir Kontrak', 'Tgl Akhir Kontrak']],
@@ -160,6 +173,8 @@ export function normalizeImportRow(row) {
   if (body.gender) body.gender = GENDER[letters(body.gender)] ?? body.gender;
   if (body.maritalStatus) body.maritalStatus = marital(body.maritalStatus);
   if (body.category) body.category = normalizeCategory(body.category);
+  if (body.workStatus) body.workStatus = { AKTIF: 'ACTIVE', ACTIVE: 'ACTIVE', NONAKTIF: 'NONAKTIF' }[letters(body.workStatus)] ?? body.workStatus;
+  if (body.boronganType) body.boronganType = BORONGAN_TYPES.find((t) => letters(t) === letters(body.boronganType)) ?? body.boronganType;
   if (body.employmentType) body.employmentType = EMPLOYMENT[letters(body.employmentType)] ?? body.employmentType.toUpperCase();
   if (body.bloodType) body.bloodType = body.bloodType.toUpperCase().replace(/RH|POS(ITIF)?|NEG(ATIF)?|[\s+\-]/g, '') || null;
   for (const k of ['phoneWa', 'emergencyPhone']) {
