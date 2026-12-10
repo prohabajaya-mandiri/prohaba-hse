@@ -5,11 +5,12 @@ import Image from 'next/image';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { signOut } from 'next-auth/react';
-import { MessageSquareWarning, LogOut, X, ChevronDown } from 'lucide-react';
+import { MessageSquareWarning, LogOut, X, ChevronDown, Eye, EyeOff } from 'lucide-react';
 import { useDialog } from './DialogProvider';
 import { NAV_ITEMS } from './nav-items';
 import UserAvatar from './UserAvatar';
-import { canAccess, moduleOf, ROLE_LABELS } from '@/lib/access';
+import { useSubmit } from './ui';
+import { menuVisible, moduleOf, ROLE_LABELS } from '@/lib/access';
 import { MODULE_TABS, currentTab, tabsFor } from '@/lib/module-tabs';
 
 const isActiveHref = (pathname, href) => pathname === href || pathname.startsWith(href + '/');
@@ -23,6 +24,7 @@ export default function Sidebar({ user, isOpen, setIsOpen, onSupport }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { showConfirm } = useDialog();
+  const { submit, busy } = useSubmit();
   const navRef = useRef(null);
   const activeHref = NAV_ITEMS.flatMap((s) => s.items).find((i) => isActiveHref(pathname, i.href))?.href ?? null;
   // Pilihan buka/tutup manual per modul. Modul aktif terbuka secara bawaan;
@@ -71,6 +73,8 @@ export default function Sidebar({ user, isOpen, setIsOpen, onSupport }) {
 
   if (!user) return null;
   const role = user.role;
+  const hiddenFromOthers = (href) => user.disabledMenus?.includes(moduleOf(href));
+  const offMark = (href) => hiddenFromOthers(href) && <span className="nav-off" title="Tidak tampil untuk pengguna lain"><EyeOff size={14} aria-label="Tidak tampil untuk pengguna lain" /></span>;
 
   const handleLogout = async () => {
     if (await showConfirm('Apakah Anda yakin ingin keluar dari aplikasi?', 'Keluar')) signOut({ callbackUrl: '/login' });
@@ -98,7 +102,7 @@ export default function Sidebar({ user, isOpen, setIsOpen, onSupport }) {
         onClickCapture={rememberClick}
       >
         {NAV_ITEMS.map((section) => {
-          const visible = section.items.filter((item) => canAccess(role, item.href) && !user.disabledMenus?.includes(moduleOf(item.href)));
+          const visible = section.items.filter((item) => menuVisible(user, item.href));
           if (!visible.length && !section.support) return null;
           return (
             <div key={section.section} className="nav-section">
@@ -128,7 +132,7 @@ export default function Sidebar({ user, isOpen, setIsOpen, onSupport }) {
                         onClick={() => { setExpanded((e) => ({ ...e, [item.href]: active && !activeSub ? !open : true })); setIsOpen?.(false); }}
                       >
                         <Icon className="nav-icon" aria-hidden />
-                        <span className="nav-label">{item.label}</span>
+                        <span className="nav-label">{item.label}</span>{offMark(item.href)}
                         <ChevronDown className="nav-caret" aria-hidden />
                       </Link>
                     ) : subs.length > 0 ? (
@@ -142,7 +146,7 @@ export default function Sidebar({ user, isOpen, setIsOpen, onSupport }) {
                         onClick={() => setExpanded((e) => ({ ...e, [item.href]: !open }))}
                       >
                         <Icon className="nav-icon" aria-hidden />
-                        <span className="nav-label">{item.label}</span>
+                        <span className="nav-label">{item.label}</span>{offMark(item.href)}
                         <ChevronDown className="nav-caret" aria-hidden />
                       </button>
                     ) : (
@@ -153,7 +157,7 @@ export default function Sidebar({ user, isOpen, setIsOpen, onSupport }) {
                         onClick={() => setIsOpen?.(false)}
                       >
                         <Icon className="nav-icon" aria-hidden />
-                        <span className="nav-label">{item.label}</span>
+                        <span className="nav-label">{item.label}</span>{offMark(item.href)}
                       </Link>
                     )}
                     {open && (
@@ -177,6 +181,12 @@ export default function Sidebar({ user, isOpen, setIsOpen, onSupport }) {
             </div>
           );
         })}
+        {role === 'HO_HSE' && user.disabledMenus?.length > 0 && (
+          <button type="button" className="nav-item nav-show-all" aria-pressed={user.showAllMenus} disabled={busy} onClick={() => submit('/api/menus', { method: 'PATCH', body: { showAll: !user.showAllMenus } })}>
+            {user.showAllMenus ? <EyeOff className="nav-icon" aria-hidden /> : <Eye className="nav-icon" aria-hidden />}
+            <span className="nav-label">{user.showAllMenus ? 'Tampilkan pilihan saja' : 'Tampilkan semua menu'}</span>
+          </button>
+        )}
       </nav>
 
       <div className="sidebar-footer">

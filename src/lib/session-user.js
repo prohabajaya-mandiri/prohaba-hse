@@ -18,7 +18,8 @@ export async function loadSessionUser(db, id, operatorId) {
     const regional = await db.site.findMany({ where: { region: user.region }, select: { id: true, code: true } });
     regional.forEach((s) => { siteIds.add(s.id); codes.push(s.code); });
   }
-  const menus = await db.setting.findUnique({ where: { key: 'menu.disabled' }, select: { value: true } });
+  const menus = await db.setting.findMany({ where: { key: { in: ['menu.disabled', 'menu.showAll'] } }, select: { key: true, value: true } });
+  const menu = (key) => menus.find((m) => m.key === key)?.value ?? [];
   let operator = null;
   if (user.isShared && operatorId) {
     operator = await db.operator.findFirst({ where: { id: operatorId, userId: id, isActive: true }, select: { id: true, name: true } });
@@ -26,7 +27,8 @@ export async function loadSessionUser(db, id, operatorId) {
   return {
     ...user,
     siteIds: [...siteIds],
-    disabledMenus: menus?.value ?? [],
+    disabledMenus: menu('menu.disabled'),
+    showAllMenus: user.role === 'HO_HSE' && menu('menu.showAll').includes(user.id),
     // Sub-menu Master Data Karyawan hanya untuk pengguna yang mencakup Tabang.
     workforce: ALL_SITE_ROLES.includes(user.role) || codes.some(usesNrp),
     operatorId: operator?.id ?? null,

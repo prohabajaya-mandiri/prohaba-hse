@@ -74,6 +74,9 @@ export function menuClosed(user, pathname, method = 'GET') {
   return !pathname.startsWith('/api/') || !['GET', 'HEAD', 'OPTIONS'].includes(method);
 }
 
+/** Menu yang tampil di sidebar. HO HSE dapat memilih melihat semuanya tanpa mengubah tampilan pengguna lain. */
+export const menuVisible = (user, href) => canAccess(user.role, href) && (!user.disabledMenus?.includes(moduleOf(href)) || (user.role === 'HO_HSE' && Boolean(user.showAllMenus)));
+
 export function canAccess(role, pathname, method = 'GET') {
   const rules = MODULES[moduleOf(pathname)];
   if (!rules || !ROLES.includes(role)) return false;
