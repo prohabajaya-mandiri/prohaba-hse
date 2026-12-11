@@ -58,7 +58,7 @@ function Health({ r }) {
   return <div><Tag value={r.health} labels={HEALTH_LABELS} />{sub && <div className="muted">{sub}</div>}</div>;
 }
 
-export default function WorkforceClient({ view, data, crews, links, sites, siteId, canAdd, canEdit, canImport, canEmployment }) {
+export default function WorkforceClient({ view, data, crews, links, sites, siteId, canAdd, canEdit, canImport, canEmployment, identityLater }) {
   const router = useRouter();
   const { submit, busy } = useSubmit();
   const { showAlert, showConfirm } = useDialog();
@@ -156,7 +156,7 @@ export default function WorkforceClient({ view, data, crews, links, sites, siteI
 
       <Modal open={Boolean(open)} onClose={close} title={titles[open?.kind]?.[0] ?? ''} subtitle={titles[open?.kind]?.[1]} size={wide ? 'modal-xl' : 'modal-lg'}>
         {open?.kind === 'candidate' && <CandidateForm crews={crews} onDone={close} />}
-        {open?.kind === 'person' && <PersonnelForm initial={{ ...EMPTY_PERSONNEL, siteId, category: view === 'STAFF' ? 'STAFF' : data.jenis || 'MANPOWER' }} sites={sites.filter((s) => s.isActive)} canMedical canBank canEmployment={canEmployment} onDone={(r) => { close(); router.push('/personnel/' + r.id); }} />}
+        {open?.kind === 'person' && <PersonnelForm initial={{ ...EMPTY_PERSONNEL, siteId, category: view === 'STAFF' ? 'STAFF' : data.jenis || 'MANPOWER' }} sites={sites.filter((s) => s.isActive)} canMedical canBank canEmployment={canEmployment} identityLater={identityLater} onDone={(r) => { close(); router.push('/personnel/' + r.id); }} />}
         {open?.kind === 'stage' && <StageForm row={row} crews={crews} candidate={view === 'CALON'} onDone={close} onOpen={(kind) => setOpen({ kind, row })} />}
         {open?.kind === 'mcu' && <McuResultForm row={row} candidate={view === 'CALON'} onDone={close} />}
         {open?.kind === 'archive' && <ArchiveForm row={row} archived={view === 'ARSIP'} onDone={close} />}

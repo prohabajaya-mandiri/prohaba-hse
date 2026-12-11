@@ -9,7 +9,7 @@ import { formatDate } from '@/lib/dates';
 import { labelOf } from '@/lib/labels';
 import PersonnelForm, { EMPTY_PERSONNEL } from './PersonnelForm';
 
-export default function PersonnelClient({ sites, rows, total, page, canEdit, canEmployment }) {
+export default function PersonnelClient({ sites, rows, total, page, canEdit, canEmployment, identityLater }) {
   const router = useRouter();
   const params = useSearchParams();
   const [adding, setAdding] = useState(false);
@@ -53,7 +53,7 @@ export default function PersonnelClient({ sites, rows, total, page, canEdit, can
       <Pager page={page} total={total} />
 
       <Modal open={adding} onClose={() => setAdding(false)} title="Tambah personel" subtitle="Satu NIK hanya untuk satu profil. Penempatan awal dibuat otomatis." size="modal-xl">
-        {adding && <PersonnelForm initial={{ ...EMPTY_PERSONNEL, siteId: sites.length === 1 ? sites[0].id : '' }} sites={sites.filter((s) => s.isActive)} canMedical canBank canEmployment={canEmployment}
+        {adding && <PersonnelForm initial={{ ...EMPTY_PERSONNEL, siteId: sites.length === 1 ? sites[0].id : '' }} sites={sites.filter((s) => s.isActive)} canMedical canBank canEmployment={canEmployment} identityLater={identityLater}
           onDone={(r) => { setAdding(false); router.push('/personnel/' + r.id); }} />}
       </Modal>
       <Modal open={importing} onClose={() => setImporting(false)} title="Import personel dari Excel" subtitle="File divalidasi dan ditinjau sebelum disimpan." size="modal-xl">

@@ -31,7 +31,7 @@ export default async function PersonnelPage({ searchParams }) {
     return (
       <AppLayout title={view === 'SEMUA' ? 'Master Data Karyawan' : VIEWS[view]} subtitle={`Site ${site.name} · ${data.total} ${view === 'CALON' ? 'calon' : 'orang'}`} user={user}>
         {view === 'SEMUA' && <ListTabs full={false} />}
-        <WorkforceClient key={view} view={view} crews={crews} links={links} data={{ ...data, jenis: q.jenis ?? '', status: q.status ?? '' }} sites={sites} siteId={site.id} canAdd={canEdit} canEdit={canEdit && canEditMonitor(user, site.id)} canImport={user.role === 'HO_HSE'} canEmployment={canSetEmployment(user)} />
+        <WorkforceClient key={view} view={view} crews={crews} links={links} data={{ ...data, jenis: q.jenis ?? '', status: q.status ?? '' }} sites={sites} siteId={site.id} canAdd={canEdit} canEdit={canEdit && canEditMonitor(user, site.id)} canImport={user.role === 'HO_HSE'} canEmployment={canSetEmployment(user)} identityLater={user.role === 'HO_HSE'} />
       </AppLayout>
     );
   }
@@ -39,7 +39,7 @@ export default async function PersonnelPage({ searchParams }) {
   return (
     <AppLayout title="Master Data Karyawan" subtitle="Data induk seluruh karyawan, dipakai juga oleh ERP Center" user={user}>
       {site && <ListTabs full />}
-      <PersonnelClient sites={sites} rows={data.rows} total={data.total} page={q.page} canEdit={canEdit} canEmployment={canSetEmployment(user)} />
+      <PersonnelClient sites={sites} rows={data.rows} total={data.total} page={q.page} canEdit={canEdit} canEmployment={canSetEmployment(user)} identityLater={user.role === 'HO_HSE'} />
     </AppLayout>
   );
 }

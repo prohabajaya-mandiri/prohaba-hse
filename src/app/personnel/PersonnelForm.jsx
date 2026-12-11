@@ -15,7 +15,7 @@ export const EMPTY_PERSONNEL = {
   medicalHistory: '', shirtSize: '', shoeSize: '', bankName: '', bankAccount: '', bankAccountName: '', foremanId: '', ocrVerified: false,
 };
 
-export default function PersonnelForm({ initial, sites, siteCode, editing, canMedical, canBank, canEmployment, onDone }) {
+export default function PersonnelForm({ initial, sites, siteCode, editing, canMedical, canBank, canEmployment, identityLater, onDone }) {
   const { submit, busy } = useSubmit();
   const [values, setValues] = useState(initial);
   const [ktp, setKtp] = useState(null);
@@ -48,7 +48,7 @@ export default function PersonnelForm({ initial, sites, siteCode, editing, canMe
 
   const fields = [
     { section: 'Identitas' },
-    { name: 'nik', label: editing ? 'NIK (isi hanya bila diubah)' : 'NIK', required: !editing, hint: '16 digit. Dipakai untuk deteksi duplikasi.', placeholder: editing ? initial.nikMasked : '' },
+    { name: 'nik', label: editing ? 'NIK (isi hanya bila diubah)' : 'NIK', required: !editing && !identityLater, hint: identityLater && !editing ? '16 digit. Boleh dikosongkan dan dilengkapi nanti lewat Edit.' : '16 digit. Dipakai untuk deteksi duplikasi.', placeholder: editing ? initial.nikMasked : '' },
     { name: 'name', label: 'Nama lengkap', required: true },
     { name: 'birthPlace', label: 'Tempat lahir' },
     { name: 'birthDate', label: 'Tanggal lahir', type: 'date' },
@@ -56,7 +56,7 @@ export default function PersonnelForm({ initial, sites, siteCode, editing, canMe
     { name: 'maritalStatus', label: 'Status nikah', type: 'select', options: MARITAL.map((m) => [m, MARITAL_LABELS[m]]), hint: 'Menentukan acuan pola roster staff.' },
     { name: 'education', label: 'Pendidikan terakhir' },
     { name: 'major', label: 'Jurusan' },
-    { name: 'ktpAddress', label: editing ? 'Alamat KTP (isi hanya bila diubah)' : 'Alamat KTP', type: 'textarea', required: !editing, span: true },
+    { name: 'ktpAddress', label: editing ? 'Alamat KTP (isi hanya bila diubah)' : 'Alamat KTP', type: 'textarea', required: !editing && !identityLater, span: true },
     { name: 'domicileAddress', label: 'Alamat domisili', type: 'textarea', span: true },
     { name: 'originRegion', label: 'Asal daerah' },
     { section: 'Kontak' },

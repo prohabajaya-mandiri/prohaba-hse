@@ -141,13 +141,24 @@ async function checkForeman(db, foremanId, selfId) {
   ensure(f, 'Mandor tidak ditemukan.');
 }
 
+/** HO HSE boleh menambah karyawan dengan NIK & alamat KTP menyusul; profilnya ditandai "NIK belum diisi". */
+export const identityLaterOnCreate = (user) => user?.role === 'HO_HSE';
+
 export async function createPersonnel(user, body, ktpFile) {
   const siteId = requireSite(user, body.siteId);
-  const { v, sensitive } = parsePersonnel(body, null, { user });
+  const lateIdentity = identityLaterOnCreate(user);
+  if (lateIdentity) for (const k of ['nik', 'ktpAddress']) if (!String(body[k] ?? '').trim()) delete body[k];
+  const { v, sensitive } = parsePersonnel(body, null, { user, lateIdentity });
   return prisma.$transaction(async (tx) => {
     const site = await siteExists(tx, siteId);
     checkSiteRules(v, site.code);
-    await checkDuplicate(tx, sensitive.nik);
+    if (sensitive.nik) await checkDuplicate(tx, sensitive.nik);
+    else {
+      // Tanpa NIK, duplikasi dicegah lewat nama di site yang sama.
+      const people = await tx.personnel.findMany({ where: { currentSiteId: siteId, isFormer: false }, select: { name: true } });
+      const same = people.find((p) => nameKey(p.name) === nameKey(v.name));
+      ensure(!same, `${same?.name} sudah ada di site ${site.code}. Isi NIK bila memang orang yang berbeda.`, 409);
+    }
     await checkNip(tx, v.nip);
     await checkNrp(tx, v.nrp);
     await checkForeman(tx, v.foremanId);
@@ -160,7 +171,7 @@ export async function createPersonnel(user, body, ktpFile) {
     });
     const nrp = await assignNrp(tx, person.id, site, v.startDate ?? today());
     if (ktpFile) await saveKtp(tx, user, person, ktpFile);
-    await audit(tx, user, { action: 'CREATE', module: 'personnel', recordId: person.id, siteId, after: { ...v, nrp, code, nik: maskNik(sensitive.nik.slice(-4)) } });
+    await audit(tx, user, { action: 'CREATE', module: 'personnel', recordId: person.id, siteId, after: { ...v, nrp, code, nik: sensitive.nik ? maskNik(sensitive.nik.slice(-4)) : 'menyusul' } });
     return { id: person.id, code };
   }, { timeout: 20000 });
 }
