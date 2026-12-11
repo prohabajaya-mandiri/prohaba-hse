@@ -6,6 +6,7 @@ import { Badge, Card, useSubmit } from '@/components/ui';
 import { useDialog } from '@/components/DialogProvider';
 import { formatDate } from '@/lib/dates';
 import CrewCard from './CrewCard';
+import LinksCard from './LinksCard';
 
 function SettingCard({ s, canEdit }) {
   const { submit, busy } = useSubmit();
@@ -43,10 +44,11 @@ function SettingCard({ s, canEdit }) {
   );
 }
 
-export default function SettingsClient({ settings, crews, canEdit }) {
+export default function SettingsClient({ settings, crews, links, canEdit }) {
   const approved = settings.filter((s) => s.status === 'APPROVED').length;
   return (
     <div className="stack">
+      <LinksCard links={links} canEdit={canEdit} />
       <CrewCard crews={crews} canEdit={canEdit} />
       <div className="notice">
         Bagian ini sengaja tidak ditetapkan sepihak: formula KPI/manhours, template laporan, ambang pengingat, matriks akses gaji, pola roster khusus, dan tenggat pelaporan insiden.

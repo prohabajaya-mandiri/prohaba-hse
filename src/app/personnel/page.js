@@ -5,6 +5,7 @@ import { canSetEmployment, canWrite } from '@/lib/access';
 import { VIEWS } from '@/lib/domain/workforce';
 import { query, requirePage, scopedSites } from '@/lib/page';
 import { listCrews } from '@/lib/services/crews';
+import { listLinks } from '@/lib/services/monitor-links';
 import { listPersonnel } from '@/lib/services/personnel';
 import { canEditMonitor, listWorkforce, monitorSite } from '@/lib/services/permit-monitor';
 import PersonnelClient from './PersonnelClient';
@@ -26,11 +27,11 @@ export default async function PersonnelPage({ searchParams }) {
   const canEdit = canWrite(user.role, 'personnel');
 
   if (view) {
-    const [data, crews] = await Promise.all([listWorkforce(user, site, view, q), listCrews()]);
+    const [data, crews, links] = await Promise.all([listWorkforce(user, site, view, q), listCrews(), listLinks()]);
     return (
       <AppLayout title={view === 'SEMUA' ? 'Master Data Karyawan' : VIEWS[view]} subtitle={`Site ${site.name} · ${data.total} ${view === 'CALON' ? 'calon' : 'orang'}`} user={user}>
         {view === 'SEMUA' && <ListTabs full={false} />}
-        <WorkforceClient key={view} view={view} crews={crews} data={{ ...data, jenis: q.jenis ?? '', status: q.status ?? '' }} sites={sites} siteId={site.id} canAdd={canEdit} canEdit={canEdit && canEditMonitor(user, site.id)} canImport={user.role === 'HO_HSE'} canEmployment={canSetEmployment(user)} />
+        <WorkforceClient key={view} view={view} crews={crews} links={links} data={{ ...data, jenis: q.jenis ?? '', status: q.status ?? '' }} sites={sites} siteId={site.id} canAdd={canEdit} canEdit={canEdit && canEditMonitor(user, site.id)} canImport={user.role === 'HO_HSE'} canEmployment={canSetEmployment(user)} />
       </AppLayout>
     );
   }

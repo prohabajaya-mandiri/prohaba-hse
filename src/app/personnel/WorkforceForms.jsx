@@ -88,6 +88,7 @@ export function StageForm({ row, crews, candidate, onDone, onOpen }) {
     permitEnd: iso(row.permitEnd) ?? '', location: row.location ?? '', ...Object.fromEntries(TEXTS.map((k) => [k, row[k] ?? ''])), crew: findCrew(crews, row.crew) ?? row.crew ?? '',
   }));
   const [values, setValues] = useState(before);
+  const [checked, setChecked] = useState(false);
   const crew = useCrewField(crews, setValues, before.crew);
   const set = (patch) => setValues((v) => ({ ...v, ...patch }));
   const tick = (key, on) => set({ [key]: on, ...(key === 'released' && on && !before.released && before.permitEnd && before.permitEnd < todayIso() ? { permitEnd: '' } : {}) });
@@ -95,6 +96,7 @@ export function StageForm({ row, crews, candidate, onDone, onOpen }) {
     e.preventDefault();
     // Hanya isian yang berubah dikirim, supaya perubahan orang lain tidak tertimpa.
     const body = Object.fromEntries(Object.entries(values).filter(([k, v]) => v !== before[k]));
+    if (checked) body.checked = true;
     if (!Object.keys(body).length || await submit(url(row), { method: 'PATCH', body })) onDone();
   };
   const renew = async () => {
@@ -123,6 +125,12 @@ export function StageForm({ row, crews, candidate, onDone, onOpen }) {
         { name: 'progressNote', label: 'Catatan progress', type: 'textarea', rows: 2, span: true },
         { name: 'checkNote', label: 'Catatan cek manual', type: 'textarea', rows: 2, span: true },
       ]} />
+      <label className="check-row">
+        <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
+        <span>Sudah dicocokkan dengan tautan pantauan hari ini
+          <span className="muted" style={{ display: 'block' }}>{row.checkedAt ? `Terakhir dicek ${formatDate(row.checkedAt)}${row.checkedBy ? ' oleh ' + row.checkedBy : ''}` : 'Belum pernah dicek.'}</span>
+        </span>
+      </label>
       <Actions busy={busy} onCancel={onDone} />
     </form>
   );

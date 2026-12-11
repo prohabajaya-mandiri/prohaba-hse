@@ -1,7 +1,7 @@
 import * as XLSX from 'xlsx';
 import { prisma } from '../prisma.js';
 import { canSeeSensitive, siteFilter } from '../access.js';
-import { audit, diff } from '../audit.js';
+import { actorName, audit, diff } from '../audit.js';
 import { decrypt, encrypt } from '../crypto.js';
 import { daysBetween, iso, today } from '../dates.js';
 import { NRP_SITES } from '../domain/nrp.js';
@@ -108,7 +108,7 @@ const TEXTS = { remark: ['Keterangan', 120], progressNote: ['Catatan progress', 
 export async function updateMonitor(user, id, body) {
   const person = await editable(user, id);
   ensure(!person.isFormer, 'Kembalikan karyawan dari Arsip sebelum mengubah tahapannya.', 409);
-  object(body, [...STAGES.map(([k]) => k), ...Object.keys(DATES), ...Object.keys(TEXTS), 'crew', 'location', 'inductionUrl']);
+  object(body, [...STAGES.map(([k]) => k), ...Object.keys(DATES), ...Object.keys(TEXTS), 'crew', 'location', 'inductionUrl', 'checked']);
   const m = person.permitMonitor ?? {};
   let patch = {};
   for (const [k] of STAGES) if (body[k] !== undefined) patch[k] = bool(body[k]);
@@ -120,6 +120,8 @@ export async function updateMonitor(user, id, body) {
     patch.inductionUrl = text(body.inductionUrl, 'Link berkas induksi', 500, true);
     ensure(!patch.inductionUrl || validFileUrl(patch.inductionUrl), 'Link berkas harus tautan Google Drive (https://drive.google.com/…).');
   }
+  // Cek manual ke tautan pantauan (dashboard AMM, induksi, admin engineering): dicatat kapan dan oleh siapa.
+  if (bool(body.checked)) Object.assign(patch, { checkedAt: new Date(), checkedBy: actorName(user) });
   // Di spreadsheet, WAITING PERMIT selalu mengikuti INDUKSI.
   if (patch.induction !== undefined) patch.waiting = patch.induction;
   patch = withAutoStatus(m, patch);

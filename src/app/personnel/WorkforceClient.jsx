@@ -3,13 +3,14 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { ArrowRightLeft, Download, FileSpreadsheet, ListChecks, Stethoscope, Undo2, UserPlus } from 'lucide-react';
+import { ArrowRightLeft, Download, ExternalLink, FileSpreadsheet, ListChecks, Stethoscope, Undo2, UserPlus } from 'lucide-react';
 import { DataTable, FilterBar, Modal, useSubmit } from '@/components/ui';
 import { useDialog } from '@/components/DialogProvider';
 import { formatDate } from '@/lib/dates';
 import { labelOf } from '@/lib/labels';
 import { ARCHIVE_REASONS, CANDIDATE_STEPS, EMPLOYEE_STATUSES, HEALTH_LABELS, migrationGaps, VIEWS } from '@/lib/domain/workforce';
 import { BORONGAN_TYPES } from '@/lib/domain/personnel';
+import { MONITOR_LINKS } from '@/lib/domain/permit-monitor';
 import DecisionImport from './DecisionImport';
 import MonitorImport from './MonitorImport';
 import PersonnelForm, { EMPTY_PERSONNEL } from './PersonnelForm';
@@ -40,6 +41,10 @@ function Choices({ label, param, options, reset = [] }) {
   );
 }
 
+function Checked({ r }) {
+  return r.checkedAt ? <div className="muted" title={r.checkedBy ? `Dicek oleh ${r.checkedBy}` : undefined}>Dicek {formatDate(r.checkedAt)}</div> : null;
+}
+
 function Until({ date, left, missing }) {
   if (missing) return <span className="text-orange">Tanggal belum diisi</span>;
   if (!date) return '-';
@@ -53,7 +58,7 @@ function Health({ r }) {
   return <div><Tag value={r.health} labels={HEALTH_LABELS} />{sub && <div className="muted">{sub}</div>}</div>;
 }
 
-export default function WorkforceClient({ view, data, crews, sites, siteId, canAdd, canEdit, canImport, canEmployment }) {
+export default function WorkforceClient({ view, data, crews, links, sites, siteId, canAdd, canEdit, canImport, canEmployment }) {
   const router = useRouter();
   const { submit, busy } = useSubmit();
   const { showAlert, showConfirm } = useDialog();
@@ -105,7 +110,7 @@ export default function WorkforceClient({ view, data, crews, sites, siteId, canA
     { ...position, render: (r) => <div>{r.position}{view !== 'STAFF' && <div className="muted">{kindOf(r)}</div>}</div> },
     ...(view === 'MANPOWER' ? [{ key: 'crew', label: 'Mandor', render: (r) => r.crew ?? '-' }] : []),
     { key: 'status', label: 'Status', render: (r) => <div><Tag value={r.status} labels={EMPLOYEE_STATUSES} />{r.workStatus !== 'ACTIVE' && <div className="muted">{labelOf(r.workStatus)}</div>}</div> },
-    { key: 'end', label: 'Permit berlaku s/d', render: (r) => <Until date={r.end} left={r.endLeft} missing={r.dateMissing} /> },
+    { key: 'end', label: 'Permit berlaku s/d', render: (r) => <div><Until date={r.end} left={r.endLeft} missing={r.dateMissing} /><Checked r={r} /></div> },
     health,
     ...(canEdit ? [manage] : []),
   ];
@@ -138,6 +143,12 @@ export default function WorkforceClient({ view, data, crews, sites, siteId, canA
         {view === 'CALON' ? canEdit && <button type="button" className="btn btn-primary" onClick={show('candidate')}><UserPlus size={16} /> Tambah calon</button>
           : view !== 'ARSIP' && canAdd && <button type="button" className="btn btn-primary" onClick={show('person')}><UserPlus size={16} /> Tambah</button>}
       </FilterBar>
+      {view !== 'ARSIP' && MONITOR_LINKS.some(([k]) => links?.[k]) && (
+        <div className="row-actions" style={{ justifyContent: 'flex-start' }} aria-label="Tautan pantauan">
+          <span className="muted">Cek manual:</span>
+          {MONITOR_LINKS.filter(([k]) => links[k]).map(([k, label]) => <a key={k} className="btn btn-outline btn-sm" href={links[k]} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} /> {label}</a>)}
+        </div>
+      )}
 
       <div className="card">
         <DataTable rows={data.rows} columns={columns} empty={`Belum ada data ${VIEWS[view]} sesuai filter.`} onRowClick={(r) => router.push(`/personnel/${r.id}?dari=${encodeURIComponent(window.location.search.slice(1))}`)} />

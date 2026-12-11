@@ -294,6 +294,8 @@ model PermitMonitor {
   archiveNote     String?
   progressNoteEnc String? // catatan dapat memuat data medis (terenkripsi)
   checkNoteEnc    String?
+  checkedAt       DateTime? // terakhir dicocokkan dengan dashboard AMM / pantauan induksi
+  checkedBy       String?
   updatedBy       String?
   updatedAt       DateTime  @updatedAt
   personnel       Personnel @relation(fields: [personnelId], references: [id], onDelete: Cascade)

@@ -171,3 +171,13 @@ export function nameScore(x, y) {
 }
 export const SCORE_AUTO = 0.9; // dipasangkan otomatis, tetap terlihat di pratinjau
 export const SCORE_ASK = 0.7; // pengguna wajib memilih
+
+/** Tautan rujukan untuk cek manual (dashboard AMM, pantauan induksi). Hanya alamat Google yang diterima. */
+export const MONITOR_LINKS = [
+  ['sks', 'Monitoring SKS AMM'],
+  ['permit', 'Monitoring Permit AMM'],
+  ['induction', 'Pantauan Induksi'],
+  ['engineering', 'Monitoring Admin Engineering'],
+];
+const GOOGLE = /^https:\/\/(script|docs|drive|sites)\.google\.com\/[^\s<>"']*$/;
+export const validLinkUrl = (v) => typeof v === 'string' && v.length <= 500 && GOOGLE.test(v);

@@ -56,3 +56,14 @@ test('kemiripan nama: singkatan dikenali, nama berbeda tidak dipasangkan otomati
 test('kolom setiap sheet sama dengan spreadsheet', () => {
   assert.deepEqual(Object.values(MONITOR_COLUMNS).map((c) => c.length), [20, 20, 14]);
 });
+
+test('tautan pantauan hanya alamat Google https', async () => {
+  const { validLinkUrl, MONITOR_LINKS } = await import('../src/lib/domain/permit-monitor.js');
+  assert.deepEqual(MONITOR_LINKS.map(([k]) => k), ['sks', 'permit', 'induction', 'engineering']);
+  assert.ok(validLinkUrl('https://script.google.com/macros/s/abc/exec'));
+  assert.ok(validLinkUrl('https://docs.google.com/spreadsheets/d/abc/edit?gid=0#gid=0'));
+  assert.ok(!validLinkUrl('http://script.google.com/macros/s/abc/exec'));
+  assert.ok(!validLinkUrl('https://script.google.com.evil.example/x'));
+  assert.ok(!validLinkUrl('javascript:alert(1)'));
+  assert.ok(!validLinkUrl('https://docs.google.com/' + 'a'.repeat(500)));
+});
