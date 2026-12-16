@@ -66,32 +66,3 @@ export function DonutBreakdown({ prefix, data, colors, centerLabel, hrefOf, form
     </div>
   );
 }
-
-export function SeriesLegend({ series, colors }) {
-  return <div className="series-legend">{series.map((k) => <span key={k}><i style={{ background: colors[k] }} />{k}</span>)}</div>;
-}
-
-/** Peringkat per site: batang kapsul bertumpuk, terbesar di atas; site kosong diringkas satu baris. */
-export function SiteBars({ rows, series, colors, hrefOf, format = String }) {
-  const totals = rows.map((r) => ({ ...r, total: series.reduce((a, k) => a + (r.values[k] ?? 0), 0) }));
-  const filled = totals.filter((r) => r.total > 0).sort((a, b) => b.total - a.total);
-  const empty = totals.filter((r) => r.total === 0);
-  const max = filled[0]?.total ?? 1;
-  return (
-    <div className="site-bars">
-      {filled.map((r) => (
-        <Link key={r.key} href={hrefOf(r)} className="site-bar-row" title={`${r.label}: ${series.map((k) => `${k} ${r.values[k] ?? 0}`).join(' · ')}`}>
-          <span className="site-bar-code">{r.label}</span>
-          <span className="site-bar-track">
-            <span className="site-bar-fill" style={{ width: `${Math.max((r.total / max) * 100, 4)}%` }}>
-              {series.map((k) => (r.values[k] > 0 ? <span key={k} style={{ flexGrow: r.values[k], background: colors[k] }} /> : null))}
-            </span>
-          </span>
-          <strong>{format(r.total)}</strong>
-        </Link>
-      ))}
-      {filled.length === 0 && <div className="muted">Belum ada personel.</div>}
-      {empty.length > 0 && filled.length > 0 && <div className="site-bars-empty">Belum ada personel: {empty.map((r) => r.label).join(', ')}</div>}
-    </div>
-  );
-}

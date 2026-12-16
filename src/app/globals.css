@@ -1773,21 +1773,7 @@ tbody tr:hover { background: var(--glass-bg-soft); }
 .donut-track { display: block; height: 4px; border-radius: 999px; background: var(--glass-edge); overflow: hidden; }
 .donut-track span { display: block; height: 100%; min-width: 3px; border-radius: inherit; }
 
-.series-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: var(--gray-600); }
-.series-legend span { display: inline-flex; align-items: center; gap: 6px; }
-.series-legend i { width: 9px; height: 9px; border-radius: 50%; }
 
-.site-bars { display: grid; gap: 4px; }
-.site-bar-row { display: grid; grid-template-columns: 52px minmax(0, 1fr) 40px; align-items: center; gap: 12px; padding: 7px 8px; border-radius: 12px; color: inherit; text-decoration: none; transition: background var(--transition-normal); }
-.site-bar-row:hover { background: var(--glass-bg-soft); }
-.site-bar-code { font-size: 13px; font-weight: 600; color: var(--gray-700); }
-.site-bar-row strong { text-align: right; font-size: 14px; color: var(--gray-900); font-variant-numeric: tabular-nums; }
-.site-bar-track { display: block; height: 14px; border-radius: 999px; background: var(--glass-edge); overflow: hidden; }
-.site-bar-fill { display: flex; gap: 2px; height: 100%; border-radius: 999px; overflow: hidden; animation: site-bar-grow .6s cubic-bezier(.2, .7, .2, 1); transform-origin: left; }
-.site-bar-fill span { flex: 1 1 0; min-width: 3px; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3); }
-.site-bars-empty { margin-top: 6px; padding: 0 8px; font-size: 12.5px; color: var(--gray-500); }
-@keyframes site-bar-grow { from { transform: scaleX(0); } }
-@media (prefers-reduced-motion: reduce) { .site-bar-fill { animation: none; } }
 
 /* ─── Profil ────────────────────────────────────────────────────────────── */
 .user-avatar { overflow: hidden; }
@@ -1840,6 +1826,67 @@ tbody tr:hover { background: var(--glass-bg-soft); }
   --accent-100: var(--brand-100);
   --focus-ring: 0 0 0 3px color-mix(in srgb, var(--accent-base) 45%, transparent);
 }
+
+/* ─── Jumlah personel di dashboard ──────────────────────────────────────── */
+/* Warna punya arti tetap: hijau = staff, oranye = manpower; biru & kuning = jenis manpower. */
+.tone-green { --tone: #0a7048; --tone-deep: #064a2e; }
+.tone-orange { --tone: #bd590c; --tone-deep: #963f04; }
+.tone-blue { --tone: #0b74ad; --tone-deep: #075d86; }
+.tone-yellow { --tone: #b07a08; --tone-deep: #8a5a06; }
+[data-theme="dark"] :is(.dash-bar, .dash-legend) .tone-green { --tone: #2fa673; }
+[data-theme="dark"] :is(.dash-bar, .dash-legend) .tone-orange { --tone: #ea8a3d; }
+.dash-top { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 2.3fr); gap: 20px; }
+.dash-top.single { grid-template-columns: 1fr; }
+.dash-total, .dash-group { display: flex; flex-direction: column; color: #fff; text-decoration: none; transition: transform var(--transition-normal), box-shadow var(--transition-normal); }
+.dash-total:hover, .dash-group:hover { color: #fff; text-decoration: none; transform: translateY(-2px); }
+.dash-total { justify-content: center; padding: 28px; border-radius: 22px; background: linear-gradient(150deg, #0d65a6, #0a3558); box-shadow: 0 18px 36px -20px #0a3558; }
+.dash-total-label, .dash-group-label { display: flex; align-items: center; gap: 9px; font-size: 16px; font-weight: 600; }
+.dash-total > strong { margin: 10px 0 20px; font-size: clamp(64px, 7vw, 92px); line-height: 1; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.dash-split { display: flex; gap: 3px; height: 10px; border-radius: 999px; overflow: hidden; background: rgb(255 255 255 / 0.2); }
+.dash-split i { flex-basis: 0; background: #5fd39d; }
+.dash-split i + i { background: #ffab66; }
+.dash-total-parts { display: flex; justify-content: space-between; gap: 12px; margin-top: 12px; font-size: 14.5px; }
+.dash-total-parts b { margin-left: 4px; font-size: 17px; font-variant-numeric: tabular-nums; }
+.dash-legend { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--gray-600); }
+.dash-legend i { width: 10px; height: 10px; border-radius: 50%; background: var(--tone); }
+.dash-legend i + i, .dash-legend i:nth-of-type(2) { margin-left: 8px; }
+.dash-sites { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; }
+.dash-site { display: grid; gap: 4px; padding: 13px 14px; border: 1px solid color-mix(in srgb, #0d65a6 22%, transparent); border-radius: 14px; background: color-mix(in srgb, #0d65a6 8%, var(--white)); color: var(--gray-700); font-size: 13.5px; text-decoration: none; transition: border-color var(--transition-normal), background var(--transition-normal); }
+.dash-site > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dash-site strong { font-size: 26px; line-height: 1.15; color: var(--gray-900); font-variant-numeric: tabular-nums; }
+.dash-site.empty { border-color: var(--gray-200); background: none; }
+.dash-site.empty strong { color: var(--gray-400); }
+.dash-site:hover { border-color: #0d65a6; color: var(--gray-900); text-decoration: none; }
+.dash-bar { display: flex; gap: 2px; height: 6px; margin-top: 4px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--gray-400) 22%, transparent); }
+.dash-bar i { background: var(--tone); }
+.dash-groups { display: grid; grid-template-columns: minmax(190px, 1fr) minmax(0, 4fr); gap: 20px; }
+.dash-group { justify-content: center; padding: 22px 24px; border-radius: 20px; background: linear-gradient(150deg, var(--tone), var(--tone-deep)); box-shadow: 0 16px 30px -20px var(--tone-deep); font-size: 13.5px; }
+.dash-group > strong { margin: 8px 0 4px; font-size: 46px; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.dash-manpower { display: grid; grid-template-columns: minmax(190px, 1fr) minmax(0, 3fr); gap: 12px; padding: 12px; border: 1px solid color-mix(in srgb, #bd590c 24%, transparent); border-radius: 26px; background: color-mix(in srgb, #f07820 9%, transparent); }
+.dash-kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
+.dash-kind { display: grid; align-content: center; gap: 4px; padding: 18px 20px; border: 1px solid color-mix(in srgb, var(--tone) 26%, transparent); border-radius: 18px; background: color-mix(in srgb, var(--tone) 11%, var(--white)); color: var(--gray-700); font-size: 14.5px; font-weight: 500; text-decoration: none; transition: border-color var(--transition-normal); }
+.dash-kind:hover { border-color: var(--tone); color: var(--gray-900); text-decoration: none; }
+.dash-kind strong { font-size: 34px; line-height: 1.1; color: var(--gray-900); font-variant-numeric: tabular-nums; }
+.dash-kind-icon { display: grid; place-items: center; width: 36px; height: 36px; margin-bottom: 6px; border-radius: 11px; background: var(--tone); color: #fff; }
+.dash-note { display: grid; gap: 2px; padding: 12px 20px; border-bottom: 1px solid var(--gray-100); color: var(--gray-900); text-decoration: none; }
+.dash-note:last-child { border-bottom: 0; }
+.dash-note:hover { background: var(--glass-bg-soft); text-decoration: none; }
+.dash-note strong { font-size: 14px; }
+.dash-note.danger strong { color: var(--red-600); }
+@media (max-width: 1100px) {
+  .dash-top, .dash-groups { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .dash-total { padding: 22px; }
+  .dash-sites { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash-manpower { grid-template-columns: 1fr; }
+  .dash-kinds { grid-template-columns: 1fr; }
+  .dash-kind { grid-template-columns: 36px 1fr auto; align-items: center; column-gap: 12px; padding: 12px 14px; }
+  .dash-kind-icon { margin: 0; }
+  .dash-kind strong { font-size: 24px; }
+  .dash-kind .dash-bar { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) { .dash-total, .dash-group { transition: none; } .dash-total:hover, .dash-group:hover { transform: none; } }
 
 /* ─── Sapaan dashboard & login ──────────────────────────────────────────── */
 .live-clock-time { display: flex; align-items: baseline; gap: 2px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; letter-spacing: -0.02em; }
