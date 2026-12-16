@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { archiveReasonOf, candidateStep, employeeStatus, findCrew, healthOf, inProgress, migrationGaps, parseDecision, uniqueCrews, withHistory } from '../src/lib/domain/workforce.js';
+import { archiveReasonOf, candidateStep, employeeStatus, findCrew, healthOf, inProgress, laterDate, migrationGaps, monitorPermitEnd, parseDecision, uniqueCrews, withHistory } from '../src/lib/domain/workforce.js';
 
 const today = new Date('2026-12-10T00:00:00Z');
 const d = (s) => new Date(s + 'T00:00:00Z');
@@ -71,4 +71,23 @@ test('riwayat permit tidak mencatat tanggal yang sama dua kali', () => {
   const once = withHistory({ permitEnd: d('2026-08-05') });
   assert.equal(once.length, 1);
   assert.equal(withHistory({ history: once, permitEnd: d('2026-08-05') }).length, 1);
+});
+
+test('permit dari tahapan: calon dan karyawan baru yang belum rilis tidak dihitung', () => {
+  const permitEnd = d('2027-01-12');
+  assert.equal(monitorPermitEnd({ group: 'STAFF', permitEnd, permitState: 'PERMIT AKTIF' }), permitEnd);
+  assert.equal(monitorPermitEnd({ group: 'MANPOWER', permitEnd, permitState: null }), permitEnd);
+  assert.equal(monitorPermitEnd({ group: 'STAFF', permitEnd, permitState: 'NEW HIRE' }), null);
+  assert.equal(monitorPermitEnd({ group: 'STAFF', permitEnd, permitState: 'NEW HIRE', released: true }), permitEnd);
+  assert.equal(monitorPermitEnd({ group: 'CALON', permitEnd, released: true }), null);
+  assert.equal(monitorPermitEnd(null), null);
+});
+
+test('permit tercatat di dua tempat: tanggal paling akhir yang berlaku', () => {
+  const [a, b] = [d('2026-12-01'), d('2027-06-01')];
+  assert.equal(laterDate(a, b), b);
+  assert.equal(laterDate(b, a), b);
+  assert.equal(laterDate(null, a), a);
+  assert.equal(laterDate(a, null), a);
+  assert.equal(laterDate(null, undefined), null);
 });

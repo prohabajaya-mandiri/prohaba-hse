@@ -8,6 +8,7 @@ import { nextNumber } from '../sequence.js';
 import { getSetting } from '../settings.js';
 import { array, bool, choice, date, ensure, id, InputError, object, optionalDate, text } from '../validation.js';
 import { requireDelete, requireSite } from './common.js';
+import { monitorPermits } from './permit-status.js';
 import { endPlacement } from './placements.js';
 
 export const MOB_STATUSES = ['DIRENCANAKAN', 'MENUNGGU_PERSYARATAN', 'SIAP', 'PERJALANAN', 'TIBA', 'SELESAI', 'BATAL'];
@@ -27,14 +28,17 @@ export async function readiness(db, mobilization, members) {
   const now = today();
   const threshold = (await getSetting('reminder.thresholds', db)).permit;
   const ids = members.map((m) => m.personnelId);
-  const [people, mcus, permits] = await Promise.all([
+  const [people, mcus, permits, staged] = await Promise.all([
     db.personnel.findMany({ where: { id: { in: ids } }, select: { id: true, currentSiteId: true } }),
     db.mcuRecord.findMany({ where: { personnelId: { in: ids }, isLatest: true }, select: { personnelId: true, result: true, validUntil: true, fuDueDate: true } }),
     db.permit.findMany({ where: { personnelId: { in: ids }, siteId: mobilization.siteId, revokedAt: null }, orderBy: { endDate: 'desc' } }),
+    monitorPermits(db, { id: { in: ids }, currentSiteId: mobilization.siteId }),
   ]);
   return Object.fromEntries(ids.map((pid) => {
     const fit = fitness(mcus.find((m) => m.personnelId === pid), now);
-    const permit = permits.find((p) => p.personnelId === pid);
+    const own = permits.find((p) => p.personnelId === pid);
+    const stage = staged.find((p) => p.personnelId === pid);
+    const permit = stage && !(own?.endDate >= stage.endDate) ? stage : own;
     const pStatus = permit ? permitStatus(permit, mobilization.departDate ?? now, threshold) : 'TIDAK_ADA';
     const issues = [];
     if (mobilization.type === 'MOBILISASI') {

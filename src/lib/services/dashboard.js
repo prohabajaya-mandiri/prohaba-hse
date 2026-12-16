@@ -6,6 +6,7 @@ import { previousMonthKey, sitesNotReported } from '../domain/reports.js';
 import { summarize } from '../domain/performance.js';
 import { getSetting } from '../settings.js';
 import { CATEGORIES, WORK_STATUSES } from '../domain/personnel.js';
+import { monitorPermits } from './permit-status.js';
 import { rosterBoard } from './roster.js';
 import { sourceData, periodBounds } from './performance.js';
 
@@ -20,7 +21,7 @@ export async function dashboard(user, f = {}) {
   if (f.workStatus && WORK_STATUSES.includes(f.workStatus)) personnelWhere.workStatus = f.workStatus;
   const siteWhere = { isActive: true, ...siteFilter(user, f.siteId, 'id') };
 
-  const [people, sites, permits, src, openIncidents, reportsMonth, notifications, roster] = await Promise.all([
+  const [people, sites, permits, staged, src, openIncidents, reportsMonth, notifications, roster] = await Promise.all([
     prisma.personnel.findMany({
       where: personnelWhere,
       select: { id: true, category: true, workStatus: true, currentSiteId: true, mcus: { where: { isLatest: true }, select: { result: true, validUntil: true, fuDueDate: true }, take: 1 } },
@@ -31,6 +32,7 @@ export async function dashboard(user, f = {}) {
       select: { id: true, personnelId: true, endDate: true, startDate: true },
       orderBy: { endDate: 'desc' },
     }),
+    monitorPermits(prisma, siteFilter(user, f.siteId, 'currentSiteId')),
     sourceData(siteFilter(user, f.siteId), start, end),
     prisma.incident.count({ where: { ...siteFilter(user, f.siteId), status: { not: 'CLOSED' } } }),
     prisma.hseReport.findMany({ where: { type: 'BULANAN', periodKey: previousMonthKey(now), ...siteFilter(user, f.siteId) }, select: { siteId: true, type: true, periodKey: true, status: true } }),
@@ -42,7 +44,7 @@ export async function dashboard(user, f = {}) {
   const fitnessCounts = count(people.map((p) => ({ f: fitness(p.mcus[0], now) })), 'f');
   // Permit terakhir per personel menentukan status izin bekerja.
   const latestPermit = new Map();
-  for (const p of permits) if (!latestPermit.has(p.personnelId)) latestPermit.set(p.personnelId, p);
+  for (const p of [...permits, ...staged]) if (!(latestPermit.get(p.personnelId)?.endDate >= p.endDate)) latestPermit.set(p.personnelId, p);
   const permitCounts = { AKTIF: 0, AKAN_HABIS: 0, KEDALUWARSA: 0 };
   for (const p of latestPermit.values()) {
     if (p.endDate < now) permitCounts.KEDALUWARSA++;

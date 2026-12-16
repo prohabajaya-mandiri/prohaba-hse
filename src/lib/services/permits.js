@@ -5,6 +5,7 @@ import { addDays, today } from '../dates.js';
 import { permitStatus, permitWarnings, suggestedEnd } from '../domain/permit.js';
 import { getSettings } from '../settings.js';
 import { bool, choice, date, ensure, id, InputError, object, optionalChoice, optionalId, text } from '../validation.js';
+import { HAS_MONITOR_PERMIT, monitorPermits } from './permit-status.js';
 import { attachFiles, detachFiles, filesOf, groupBy, pendingPersonnel, purgeObjects, requireDelete, requireSite, scopedPersonnel } from './common.js';
 
 const FIELDS = ['personnelId', 'siteId', 'kind', 'permitType', 'number', 'issuer', 'startDate', 'endDate', 'basisResult', 'mcuId', 'isTemporary', 'notes', 'previousId', 'acknowledge'];
@@ -30,20 +31,38 @@ export async function listPermits(user, f, { skip = 0, take = 50, withMissing = 
   // Personel tanpa permit tampil setelah catatan yang ada, kecuali filter status mengarah ke isi catatan.
   const onlyMissing = f.status === 'BELUM_INPUT';
   const showMissing = withMissing && !f.kind && (!f.status || onlyMissing);
-  const [rows, recorded] = onlyMissing ? [[], 0] : await Promise.all([
-    prisma.permit.findMany({
-      where, skip, take, orderBy: [{ endDate: 'asc' }],
-      include: { personnel: { select: { id: true, code: true, name: true, position: true } }, site: { select: { code: true } } },
-    }),
-    prisma.permit.count({ where }),
+  // Permit karyawan Tabang berasal dari tahapan Master Data Karyawan; keduanya diurutkan bersama menurut tanggal akhir.
+  const [recordedIds, staged] = onlyMissing ? [[], []] : await Promise.all([
+    prisma.permit.findMany({ where, select: { id: true, endDate: true } }),
+    stagedPermits(user, f, now, cfg.threshold),
   ]);
-  const missing = showMissing ? await pendingPersonnel(user, f, { permits: { none: {} } }, { skip: Math.max(skip - recorded, 0), take: take - rows.length }) : { rows: [], total: 0 };
+  const merged = [...recordedIds, ...staged].sort((a, b) => a.endDate - b.endDate);
+  const recorded = merged.length;
+  const shown = merged.slice(skip, skip + take);
+  const found = new Map((await prisma.permit.findMany({
+    where: { id: { in: shown.filter((r) => !r.staged).map((r) => r.id) } },
+    include: { personnel: { select: { id: true, code: true, name: true, position: true } }, site: { select: { code: true } } },
+  })).map((r) => [r.id, r]));
+  const rows = shown.map((r) => (r.staged ? r : found.get(r.id))).filter(Boolean);
+  const missing = showMissing ? await pendingPersonnel(user, f, { permits: { none: {} }, NOT: [HAS_MONITOR_PERMIT, { permitMonitor: { is: { group: 'CALON' } } }] }, { skip: Math.max(skip - recorded, 0), take: take - rows.length }) : { rows: [], total: 0 };
   const files = groupBy(await filesOf('PERMIT', rows.map((r) => r.id)), 'entityId');
   const renewed = new Set((await prisma.permit.findMany({ where: { previousId: { in: rows.map((r) => r.id) } }, select: { previousId: true } })).map((r) => r.previousId));
   return {
     total: recorded + missing.total, cfg, missing: missing.rows,
-    rows: rows.map((r) => ({ ...r, status: permitStatus(r, now, cfg.threshold), renewed: renewed.has(r.id), files: files[r.id] ?? [] })),
+    rows: rows.map((r) => (r.staged ? r : { ...r, status: permitStatus(r, now, cfg.threshold), renewed: renewed.has(r.id), files: files[r.id] ?? [] })),
   };
+}
+
+/** Permit dari tahapan Tabang, dilewati bila menu Permit to Work sudah memuat tanggal yang sama atau lebih baru. */
+async function stagedPermits(user, f, now, threshold) {
+  if (f.kind === 'SKS') return [];
+  const q = f.q ? { contains: String(f.q).slice(0, 60), mode: 'insensitive' } : null;
+  const list = await monitorPermits(prisma, { ...siteFilter(user, f.siteId, 'currentSiteId'), ...(f.personnelId ? { id: f.personnelId } : {}), ...(q ? { OR: [{ name: q }, { nrp: q }] } : {}) });
+  const own = await prisma.permit.findMany({ where: { personnelId: { in: list.map((r) => r.personnelId) }, kind: 'PERMIT', revokedAt: null }, select: { personnelId: true, endDate: true } });
+  return list
+    .filter((r) => !own.some((p) => p.personnelId === r.personnelId && p.endDate >= r.endDate))
+    .map((r) => ({ ...r, id: 'tahapan-' + r.personnelId, staged: true, kind: 'PERMIT', status: permitStatus(r, now, threshold), files: [] }))
+    .filter((r) => !f.status || r.status === f.status);
 }
 
 /** Saran untuk form: hasil MCU terbaru & acuan masa berlaku (bukan penerbitan otomatis). */

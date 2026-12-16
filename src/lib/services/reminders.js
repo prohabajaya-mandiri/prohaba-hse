@@ -4,6 +4,7 @@ import { nextLeaveDue, placementSchedule } from '../domain/roster.js';
 import { previousMonthKey, reportPeriod, sitesNotReported } from '../domain/reports.js';
 import { getSettings } from '../settings.js';
 import { SETTING_DEFAULTS } from '../settings-defaults.js';
+import { monitorPermits } from './permit-status.js';
 import { notifyRoles } from './notify.js';
 import { requirementReminders } from './csms.js';
 import { findingReminders } from './csms-findings.js';
@@ -45,12 +46,26 @@ export async function runReminders(now = today()) {
     include: { personnel: { select: { name: true } } },
   });
   const renewed = new Set((await prisma.permit.findMany({ where: { previousId: { in: permits.map((p) => p.id) } }, select: { previousId: true } })).map((p) => p.previousId));
-  for (const p of permits.filter((x) => !renewed.has(x.id))) {
+  // Karyawan Tabang: masa berlaku dari tahapan Master Data Karyawan. Yang tanggalnya paling akhir yang diingatkan.
+  const staged = await monitorPermits(prisma);
+  const stagedEnd = new Map(staged.map((p) => [p.personnelId, p.endDate]));
+  for (const p of permits.filter((x) => !renewed.has(x.id) && !(x.kind === 'PERMIT' && stagedEnd.get(x.personnelId) > x.endDate))) {
     const left = daysBetween(now, p.endDate);
     await push(HSE, p.siteId, {
       type: 'PERMIT', title: `${p.kind === 'SKS' ? 'SKS' : 'Permit'} ${p.number} — ${p.personnel.name}`,
       body: `${p.permitType} berakhir ${iso(p.endDate)} (${when(left)}).${p.isTemporary || p.basisResult === 'FOLLOW_UP' ? ' Status Follow Up: jadwalkan FU ulang.' : ''}`,
       link: `/permits?personnelId=${p.personnelId}`, severity: left < 0 ? 'DANGER' : 'WARNING', dedupeKey: `permit-${p.id}-${left < 0 ? 'late' : 'due'}`, dueDate: p.endDate,
+    });
+  }
+
+  const dueStaged = staged.filter((p) => p.endDate <= addDays(now, t.permit) && p.endDate >= addDays(now, -30));
+  const newer = await prisma.permit.findMany({ where: { personnelId: { in: dueStaged.map((p) => p.personnelId) }, kind: 'PERMIT', revokedAt: null }, select: { personnelId: true, endDate: true } });
+  for (const p of dueStaged.filter((x) => !newer.some((n) => n.personnelId === x.personnelId && n.endDate >= x.endDate))) {
+    const left = daysBetween(now, p.endDate);
+    await push(HSE, p.siteId, {
+      type: 'PERMIT', title: `Permit ${p.personnel.name}`,
+      body: `Permit berakhir ${iso(p.endDate)} (${when(left)}). ${p.renewing ? 'Perpanjangan sedang berjalan.' : 'Perpanjangan belum dimulai.'}`,
+      link: `/personnel/${p.personnelId}`, severity: left < 0 ? 'DANGER' : 'WARNING', dedupeKey: `permit-tahapan-${p.personnelId}-${iso(p.endDate)}-${left < 0 ? 'late' : 'due'}`, dueDate: p.endDate,
     });
   }
 

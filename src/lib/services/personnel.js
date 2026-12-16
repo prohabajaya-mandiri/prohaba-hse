@@ -11,6 +11,7 @@ import { fitness } from '../domain/mcu.js';
 import { getSetting } from '../settings.js';
 import { bankAccount as parseBankAccount, bool, choice, ensure, InputError, nik as parseNik, nip as parseNip, nrp as parseNrp, npwp as parseNpwp, object, optionalChoice, optionalDate, optionalId, text } from '../validation.js';
 import { attachFiles, requireSite, scopedPersonnel, siteExists } from './common.js';
+import { currentPermitEnd, MONITOR_PERMIT } from './permit-status.js';
 import { assignNrp } from './nrp.js';
 
 const EDITABLE = [
@@ -253,6 +254,7 @@ export async function listPersonnel(user, f, { skip = 0, take = 50 } = {}) {
         foreman: { select: { name: true } },
         mcus: { where: { isLatest: true }, take: 1, select: { result: true, validUntil: true, fuDueDate: true } },
         permits: { where: { revokedAt: null }, orderBy: { endDate: 'desc' }, take: 1, select: { endDate: true, number: true } },
+        permitMonitor: MONITOR_PERMIT,
       },
     }),
     prisma.personnel.count({ where }),
@@ -261,11 +263,11 @@ export async function listPersonnel(user, f, { skip = 0, take = 50 } = {}) {
   return {
     total,
     rows: rows.map((p) => ({
-      ...p,
+      ...p, permitMonitor: undefined,
       nik: maskNik(p.nikLast4),
       siteName: p.currentSite ? `${p.currentSite.code}` : '-',
       fitness: fitness(p.mcus[0], now),
-      permitEnd: p.permits[0]?.endDate ?? null,
+      permitEnd: currentPermitEnd(p),
       tenure: tenure(p.startDate, tenureEnd(p, now))?.label ?? null,
     })),
   };

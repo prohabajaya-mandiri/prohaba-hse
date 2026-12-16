@@ -8,8 +8,13 @@ import { useDialog } from '@/components/DialogProvider';
 import { apiFetch } from '@/lib/client-api';
 import { formatDate, iso, todayIso } from '@/lib/dates';
 import { labelOf } from '@/lib/labels';
+import { usesNrp } from '@/lib/domain/nrp';
 
 const EMPTY = { personnelId: '', kind: 'PERMIT', permitType: '', number: '', issuer: '', startDate: todayIso(), endDate: '', basisResult: '', mcuId: '', isTemporary: false, notes: '', previousId: '' };
+
+/** Permit karyawan Tabang diisi di tahapan Master Data Karyawan, bukan di form permit. */
+const stageHref = (p) => `/personnel?tab=${p.category === 'STAFF' ? 'staff' : 'manpower'}&q=${encodeURIComponent(p.nrp ?? p.name)}`;
+const byStages = (r) => r.staged || (r.missing && usesNrp(r.site?.code));
 
 export default function PermitsClient({ sites, data, page, canEdit, canDelete, preselect }) {
   const { submit, busy } = useSubmit();
@@ -90,17 +95,18 @@ export default function PermitsClient({ sites, data, page, canEdit, canDelete, p
       <div className="notice info">
         Acuan: FIT → permit {cfg.defaults.fitMonths} bulan; FOLLOW UP → permit sementara {cfg.defaults.followUpMonths} bulan bila disetujui; UNFIT tidak memenuhi syarat.
         Sistem tidak menerbitkan permit otomatis — data mengikuti keputusan owner/otoritas site. Pengingat {cfg.threshold} hari sebelum habis; permit FU yang habis memicu FU ulang.
+        Permit karyawan Tabang mengikuti tahapan di Master Data Karyawan, jadi tidak perlu diinput lagi di sini.
       </div>
       <div className="card">
-        <DataTable rows={[...data.rows, ...(data.missing ?? [])]} onRowClick={(r) => !r.missing && setDetail(r)} empty="Belum ada permit."
+        <DataTable rows={[...data.rows, ...(data.missing ?? [])]} onRowClick={(r) => !r.missing && !r.staged && setDetail(r)} empty="Belum ada permit."
           columns={[
             { key: 'p', label: 'Personel', render: (r) => (<div><strong>{r.personnel.name}</strong><div className="muted">{r.personnel.code} · {r.site.code}</div></div>) },
-            { key: 'kind', label: 'Jenis', render: (r) => r.permitType ?? '-' },
+            { key: 'kind', label: 'Jenis', render: (r) => (r.staged ? 'Tahapan Tabang' : r.permitType ?? '-') },
             { key: 'number', label: 'Nomor', render: (r) => r.number ?? '-' },
-            { key: 'basis', label: 'Acuan MCU', render: (r) => (r.missing ? '-' : <div style={{ display: 'flex', gap: 4, justifyContent: 'flex-end', flexWrap: 'wrap' }}><Badge value={r.basisResult} />{r.isTemporary && <span className="chip">Sementara</span>}</div>) },
-            { key: 'period', label: 'Masa berlaku', render: (r) => (r.missing ? '-' : `${formatDate(r.startDate)} – ${formatDate(r.endDate)}`) },
-            { key: 'status', label: 'Status', render: (r) => (r.missing ? <Badge value="BELUM_INPUT" label="Belum input data permit" /> : <div><Badge value={r.status} />{r.renewed && <div className="muted">sudah diperpanjang</div>}</div>) },
-            ...(canEdit || canDelete ? [{ key: 'del', label: '', render: (r) => r.missing ? (canEdit && <button className="btn btn-outline btn-sm" onClick={() => { setFiles([]); setHint(null); setForm({ ...EMPTY, personnelId: r.personnelId }); loadHint(r.personnelId, EMPTY.startDate); }}>Input</button>) : canDelete && <DeleteButton url={`/api/permits/${r.id}`} title="Hapus permit" message={`Hapus permanen permit ${r.number} milik ${r.personnel.name}? File lampirannya ikut terhapus. Gunakan hanya untuk salah input; permit yang tidak berlaku lagi cukup dicabut.`} success="Permit dihapus." /> }] : []),
+            { key: 'basis', label: 'Acuan MCU', render: (r) => (r.missing || r.staged ? '-' : <div style={{ display: 'flex', gap: 4, justifyContent: 'flex-end', flexWrap: 'wrap' }}><Badge value={r.basisResult} />{r.isTemporary && <span className="chip">Sementara</span>}</div>) },
+            { key: 'period', label: 'Masa berlaku', render: (r) => (r.missing ? '-' : r.startDate ? `${formatDate(r.startDate)} – ${formatDate(r.endDate)}` : `s/d ${formatDate(r.endDate)}`) },
+            { key: 'status', label: 'Status', render: (r) => (r.missing ? <Badge value="BELUM_INPUT" label="Belum input data permit" /> : <div><Badge value={r.status} />{r.renewed && <div className="muted">sudah diperpanjang</div>}{r.renewing && <div className="muted">perpanjangan berjalan</div>}</div>) },
+            ...(canEdit || canDelete ? [{ key: 'del', label: '', render: (r) => byStages(r) ? <Link className="btn btn-outline btn-sm" href={stageHref(r.personnel)}>Tahapan</Link> : r.missing ? (canEdit && <button className="btn btn-outline btn-sm" onClick={() => { setFiles([]); setHint(null); setForm({ ...EMPTY, personnelId: r.personnelId }); loadHint(r.personnelId, EMPTY.startDate); }}>Input</button>) : canDelete && <DeleteButton url={`/api/permits/${r.id}`} title="Hapus permit" message={`Hapus permanen permit ${r.number} milik ${r.personnel.name}? File lampirannya ikut terhapus. Gunakan hanya untuk salah input; permit yang tidak berlaku lagi cukup dicabut.`} success="Permit dihapus." /> }] : []),
           ]} />
       </div>
       <Pager page={page} total={data.total} />

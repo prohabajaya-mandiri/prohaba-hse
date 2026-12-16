@@ -25,6 +25,10 @@ export function healthOf(m, latest) {
   return m?.condition === 'Normal' ? 'NORMAL' : 'BELUM_MCU';
 }
 
+/** Masa berlaku dari tahapan yang sudah berupa permit: bukan calon, dan karyawan baru hanya setelah Permit rilis dicentang. */
+export const monitorPermitEnd = (m) => (m?.permitEnd && m.group !== 'CALON' && (m.released || m.permitState !== 'NEW HIRE') ? m.permitEnd : null);
+export const laterDate = (a, b) => (!a ? b ?? null : !b || iso(a) >= iso(b) ? a : b);
+
 /** `permitEnd`: masa berlaku terakhir dari menu Permit to Work, bila ada. */
 export function employeeStatus(m, { health, permitEnd = null, today }) {
   const dates = [m?.permitEnd, permitEnd].filter(Boolean).map(iso).sort();

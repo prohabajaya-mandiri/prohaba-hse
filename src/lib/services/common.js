@@ -30,7 +30,7 @@ export async function pendingPersonnel(user, f, none, { skip, take }) {
   if (f.personnelId) where.id = f.personnelId;
   if (f.q) where.name = { contains: String(f.q).slice(0, 80), mode: 'insensitive' };
   const [people, total] = await Promise.all([
-    take > 0 ? prisma.personnel.findMany({ where, skip, take, orderBy: { name: 'asc' }, select: { id: true, code: true, name: true, position: true, currentSite: { select: { code: true } } } }) : [],
+    take > 0 ? prisma.personnel.findMany({ where, skip, take, orderBy: { name: 'asc' }, select: { id: true, code: true, nrp: true, name: true, position: true, category: true, currentSite: { select: { code: true } } } }) : [],
     prisma.personnel.count({ where }),
   ]);
   return { total, rows: people.map(({ currentSite, ...personnel }) => ({ id: 'belum-' + personnel.id, missing: true, personnelId: personnel.id, personnel, site: currentSite })) };
