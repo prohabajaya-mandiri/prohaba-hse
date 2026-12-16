@@ -1,4 +1,4 @@
-import { CATEGORY_LABELS, nameKey, normalizeDate } from './personnel.js';
+import { CATEGORY_LABELS, nameKey, normalizeDate, personName } from './personnel.js';
 
 // Pantauan permit site Tabang: kolom dan pilihan mengikuti spreadsheet STAFF / MANPOWER / CALON.
 export const MONITOR_GROUPS = { STAFF: 'Staff', MANPOWER: 'Manpower', CALON: 'Calon' };
@@ -127,7 +127,7 @@ export function parseMonitorRow({ group, values = {}, url }) {
   const category = categoryOf(group, raw('KELOMPOK'), raw('MANDOR / JENIS HARIAN'));
   if (!category) errors.push(`KELOMPOK "${raw('KELOMPOK')}" tidak dikenal.`);
   const position = String(raw('JABATAN')).slice(0, 100) || null;
-  return { person: { nrp, name: name.replace(/\s*\(.*?\)/g, '').trim(), position, ...category }, monitor, errors };
+  return { person: { nrp, name: personName(name.replace(/\s*\(.*?\)/g, '')), position, ...category }, monitor, errors };
 }
 
 /** Tanggal datang dari NRP 9 digit (1/2 + DDMMYY + urut); NRP lama 8 digit tidak memuat tanggal. */

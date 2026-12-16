@@ -37,3 +37,8 @@ test('umpan ERP hanya membawa tanda rekening terisi, tanpa nomor terenkripsi', (
   assert.equal(row('v1:abc').hasBankAccount, true);
   assert.ok(!('bankAccountEnc' in row('v1:abc')));
 });
+
+test('nama karyawan disimpan dengan huruf besar tanpa spasi ganda', () => {
+  const { v } = parsePersonnel({ ...base, category: 'STAFF', name: "  Siti  nur'aini, S.Kep " }, null, { user: hrd });
+  assert.equal(v.name, "SITI NUR'AINI, S.KEP");
+});

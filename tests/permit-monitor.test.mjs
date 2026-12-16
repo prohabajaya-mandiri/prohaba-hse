@@ -10,7 +10,7 @@ test('baris spreadsheet: tanggal teks & serial, centang, tautan, kelompok', () =
     'BERKAS FAR 92': true, 'RILIS SKS': 'FALSE', 'PERMIT BERLAKU S/D': '05-08-2026', 'TANGGAL INDUKSI': 46360, 'STATUS PENGAJUAN PERMIT': 'WAITING PERMIT',
   }, 'https://drive.google.com/file/d/x/view');
   assert.deepEqual(r.errors, []);
-  assert.deepEqual(r.person, { nrp: '229112601', name: 'Budi', position: 'Tukang', category: 'HARIAN_KANTOR', boronganType: null });
+  assert.deepEqual(r.person, { nrp: '229112601', name: 'BUDI', position: 'Tukang', category: 'HARIAN_KANTOR', boronganType: null });
   assert.equal(r.monitor.permitEnd.toISOString().slice(0, 10), '2026-08-05');
   assert.equal(r.monitor.inductionDate.toISOString().slice(0, 10), '2026-12-04');
   assert.equal(r.monitor.condition, 'FIT WITH NOTE');

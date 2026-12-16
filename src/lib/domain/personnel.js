@@ -23,6 +23,8 @@ export const INACTIVE_STATUSES = ['RESIGN', 'PHK', 'NONAKTIF'];
 const LATE_IDENTITY_SITES = ['TBG'];
 export const identityMayFollow = (role, siteCode, nrp) => role === 'HO_HSE' && LATE_IDENTITY_SITES.includes(siteCode) && Boolean(nrp);
 /** Nama untuk perbandingan longgar: tanpa gelar titik, spasi dan besar-kecil huruf. */
+/** Nama karyawan selalu disimpan dengan huruf besar dan tanpa spasi ganda. */
+export const personName = (name) => String(name ?? '').trim().replace(/\s+/g, ' ').toUpperCase();
 export const nameKey = (name) => String(name ?? '').toLowerCase().replace(/[^a-z]/g, '');
 
 // Status kepegawaian sesuai UU Ketenagakerjaan / PP 35/2021:

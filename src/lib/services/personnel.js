@@ -6,7 +6,7 @@ import { decrypt, encrypt, lookupHash, maskAccount, maskNik } from '../crypto.js
 import { daysBetween, iso, today } from '../dates.js';
 import { nextNumber } from '../sequence.js';
 import { usesNrp } from '../domain/nrp.js';
-import { BLOOD_TYPES, BORONGAN_TYPES, CATEGORIES, categoryAllowed, CATEGORY_LABELS, identityMayFollow, nameKey, normalizeCategory, EMPLOYMENT_TYPES, IMPORT_COLUMNS, INACTIVE_STATUSES, MARITAL, WORK_STATUSES, mapImportRow, normalizeImportRow, tenure } from '../domain/personnel.js';
+import { BLOOD_TYPES, BORONGAN_TYPES, CATEGORIES, categoryAllowed, CATEGORY_LABELS, identityMayFollow, nameKey, normalizeCategory, personName, EMPLOYMENT_TYPES, IMPORT_COLUMNS, INACTIVE_STATUSES, MARITAL, WORK_STATUSES, mapImportRow, normalizeImportRow, tenure } from '../domain/personnel.js';
 import { fitness } from '../domain/mcu.js';
 import { getSetting } from '../settings.js';
 import { bankAccount as parseBankAccount, bool, choice, ensure, InputError, nik as parseNik, nip as parseNip, nrp as parseNrp, npwp as parseNpwp, object, optionalChoice, optionalDate, optionalId, text } from '../validation.js';
@@ -40,7 +40,7 @@ export function parsePersonnel(body, existing = null, { user = null, errors = nu
     }
   };
   const v = {
-    name: f(() => text(body.name, 'Nama', 150)),
+    name: f(() => personName(text(body.name, 'Nama', 150))),
     birthPlace: f(() => text(body.birthPlace, 'Tempat lahir', 80, true)),
     birthDate: f(() => optionalDate(body.birthDate, 'Tanggal lahir')),
     gender: f(() => optionalChoice(body.gender, ['L', 'P'], 'Jenis kelamin')),

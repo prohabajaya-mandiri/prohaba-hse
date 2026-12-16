@@ -62,7 +62,7 @@ export function CandidateForm({ crews, onDone }) {
   return (
     <form onSubmit={save}>
       <FormFields values={values} setValues={crew.change(values)} fields={[
-        { name: 'name', label: 'Nama lengkap', required: true },
+        { name: 'name', label: 'Nama lengkap', required: true, hint: 'Otomatis disimpan dengan huruf besar.' },
         { name: 'position', label: 'Jabatan', required: true },
         { name: 'category', label: 'Calon untuk', type: 'select', options: CATEGORIES.map((c) => [c, CATEGORY_LABELS[c]]), required: true },
         { name: 'boronganType', label: 'Jenis borongan', type: 'select', options: BORONGAN_TYPES, required: true, hidden: (v) => v.category !== 'BORONGAN' },

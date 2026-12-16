@@ -5,7 +5,7 @@ import { decrypt, encrypt, lookupHash, maskNik } from '../crypto.js';
 import { iso, today } from '../dates.js';
 import { readUpload, storeFile } from '../files.js';
 import { nextNumber } from '../sequence.js';
-import { CATEGORIES, categoryAllowed, CATEGORY_LABELS, nameKey, nikInfo, normalizeCategory } from '../domain/personnel.js';
+import { CATEGORIES, categoryAllowed, CATEGORY_LABELS, nameKey, nikInfo, normalizeCategory, personName } from '../domain/personnel.js';
 import { ageOn, EDUCATION_LEVELS, mcuIso, registrationChecks, REGISTRATION_STATUSES, START_WINDOW, startDateInWindow, waNumber } from '../domain/registration.js';
 import { choice, date, ensure, id as parseId, InputError, nik as parseNik, object, text } from '../validation.js';
 import { logApproval, notifyRoles } from './notify.js';
@@ -74,7 +74,7 @@ function parsePublic(values) {
     education: choice(values.education, EDUCATION_LEVELS, 'Pendidikan'),
     startDate,
     mcuDate,
-    name: text(values.name, 'Nama lengkap', 150),
+    name: personName(text(values.name, 'Nama lengkap', 150)),
     category,
     position: text(values.position, 'Jabatan/Keahlian', 100),
     siteId: parseId(values.siteId, 'Tujuan site'),

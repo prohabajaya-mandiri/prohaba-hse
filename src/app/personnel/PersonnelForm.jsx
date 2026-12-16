@@ -49,7 +49,7 @@ export default function PersonnelForm({ initial, sites, siteCode, editing, canMe
   const fields = [
     { section: 'Identitas' },
     { name: 'nik', label: editing ? 'NIK (isi hanya bila diubah)' : 'NIK', required: !editing && !identityLater, hint: identityLater && !editing ? '16 digit. Boleh dikosongkan dan dilengkapi nanti lewat Edit.' : '16 digit. Dipakai untuk deteksi duplikasi.', placeholder: editing ? initial.nikMasked : '' },
-    { name: 'name', label: 'Nama lengkap', required: true },
+    { name: 'name', label: 'Nama lengkap', required: true, hint: 'Otomatis disimpan dengan huruf besar.' },
     { name: 'birthPlace', label: 'Tempat lahir' },
     { name: 'birthDate', label: 'Tanggal lahir', type: 'date' },
     { name: 'gender', label: 'Jenis kelamin', type: 'select', options: [['L', 'Laki-laki'], ['P', 'Perempuan']] },
