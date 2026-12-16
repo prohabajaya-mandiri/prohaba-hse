@@ -10,10 +10,10 @@ export const MODULE_TABS = {
   '/personnel': {
     param: 'tab',
     root: true,
+    nested: ['staff', 'manpower'], // bagian dari halamannya sendiri, tampil menjorok di bawahnya
     items: [
       ['staff', 'Staff'],
       ['manpower', 'Manpower'],
-      ['calon', 'Calon'],
       ['arsip', 'Arsip Karyawan'],
     ],
   },
@@ -89,14 +89,13 @@ export function tabLabel(path, key) {
 
 /**
  * Tautan satu menu sidebar sesuai hak akses: tiap halaman, atau sub-menunya bila ada.
- * Sub-menu Master Data Karyawan hanya untuk site dengan alur calon & permit (user.workforce).
  */
 export function navLinks(group, user) {
   return group.items.filter((item) => menuVisible(user, item.href)).flatMap((item) => {
     const config = MODULE_TABS[item.href];
-    const tabs = item.href === '/personnel' && !user.workforce ? [] : tabsFor(item.href, user.role);
+    const tabs = tabsFor(item.href, user.role);
     const page = { href: item.href, path: item.href, tab: null, label: item.label };
-    const subs = tabs.map(([key, label]) => ({ href: `${item.href}?${config.param}=${key}`, path: item.href, tab: key, label }));
+    const subs = tabs.map(([key, label]) => ({ href: `${item.href}?${config.param}=${key}`, path: item.href, tab: key, label, nested: Boolean(config.nested?.includes(key)) }));
     return subs.length && !config.root ? subs : [page, ...subs];
   });
 }

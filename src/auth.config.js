@@ -22,7 +22,6 @@ export const authConfig = {
         session.user.themeColor = token.themeColor ?? null;
         session.user.disabledMenus = token.disabledMenus ?? [];
         session.user.showAllMenus = Boolean(token.showAllMenus);
-        session.user.workforce = Boolean(token.workforce);
       }
       return session;
     },

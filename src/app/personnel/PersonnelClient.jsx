@@ -4,42 +4,43 @@ import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { UserPlus, Upload, Download, FileSpreadsheet } from 'lucide-react';
 import { Badge, DataTable, FilterBar, Modal, Pager, useSubmit } from '@/components/ui';
-import { categoriesFor, EMPLOYMENT_TYPES, WORK_STATUSES } from '@/lib/domain/personnel';
+import { categoriesFor, EMPLOYMENT_TYPES, INACTIVE_STATUSES, WORK_STATUSES } from '@/lib/domain/personnel';
 import { formatDate } from '@/lib/dates';
 import { labelOf } from '@/lib/labels';
 import HrdImport from './HrdImport';
 import PersonnelForm, { EMPTY_PERSONNEL } from './PersonnelForm';
 
-export default function PersonnelClient({ sites, rows, total, page, canEdit, canEmployment, identityLater, canHrd }) {
+export default function PersonnelClient({ view, siteId, sites, rows, total, page, canEdit, canEmployment, identityLater, canHrd }) {
   const router = useRouter();
   const params = useSearchParams();
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
   const [hrd, setHrd] = useState(false);
+  const archived = view === 'ARSIP';
+  const kinds = categoriesFor(siteId ? sites.filter((s) => s.id === siteId).map((s) => s.code) : sites.map((s) => s.code)).filter((c) => view !== 'MANPOWER' || c !== 'STAFF');
 
   return (
     <div className="stack">
       <FilterBar filters={[
         { type: 'search', label: 'Cari', placeholder: 'Nama, NIP, NRP, jabatan, NIK' },
-        { name: 'siteId', label: 'Site', type: 'select', options: sites.map((s) => [s.id, s.code]) },
-        { name: 'category', label: 'Kategori', type: 'select', options: categoriesFor(sites.map((s) => s.code)) },
-        { name: 'workStatus', label: 'Status kerja', type: 'select', options: WORK_STATUSES },
+        ...(view === 'STAFF' ? [] : [{ name: 'category', label: 'Kategori', type: 'select', options: kinds }]),
+        { name: 'workStatus', label: 'Status kerja', type: 'select', options: WORK_STATUSES.filter((s) => view === 'SEMUA' || INACTIVE_STATUSES.includes(s) === archived) },
         { name: 'employmentType', label: 'Kepegawaian', type: 'select', options: [...EMPLOYMENT_TYPES, ['NONE', 'Belum diisi']] },
         { name: 'nip', label: 'NIP', type: 'select', options: [['NONE', 'Belum diisi'], ['SET', 'Sudah diisi']] },
         { name: 'nik', label: 'NIK', type: 'select', options: [['NONE', 'Belum diisi']] },
-        { name: 'former', label: 'Data', type: 'select', allLabel: 'Personel aktif', options: [['1', 'Mantan & non aktif'], ['all', 'Semua']] },
+        ...(view === 'SEMUA' ? [{ name: 'former', label: 'Data', type: 'select', allLabel: 'Personel aktif', options: [['1', 'Mantan & non aktif'], ['all', 'Semua']] }] : []),
       ]}>
         <a className="btn btn-outline" href={'/api/personnel/export?' + params.toString()}><Download size={16} /> Export</a>
-        {canHrd && <button type="button" className="btn btn-outline" onClick={() => setHrd(true)}><FileSpreadsheet size={16} /> Import data HRD</button>}
-        {canEdit && <button className="btn btn-outline" onClick={() => setImporting(true)}><Upload size={16} /> Import Excel</button>}
-        {canEdit && <button className="btn btn-primary" onClick={() => setAdding(true)}><UserPlus size={16} /> Tambah</button>}
+        {canHrd && !archived && <button type="button" className="btn btn-outline" onClick={() => setHrd(true)}><FileSpreadsheet size={16} /> Import data HRD</button>}
+        {canEdit && !archived && <button className="btn btn-outline" onClick={() => setImporting(true)}><Upload size={16} /> Import Excel</button>}
+        {canEdit && !archived && <button className="btn btn-primary" onClick={() => setAdding(true)}><UserPlus size={16} /> Tambah</button>}
       </FilterBar>
 
       <div className="card">
         <DataTable
           rows={rows}
-          empty="Belum ada personel sesuai filter."
-          onRowClick={(p) => router.push(`/personnel/${p.id}?dari=${encodeURIComponent(window.location.search.slice(1) || 'tab=lengkap')}`)}
+          empty="Belum ada karyawan sesuai filter."
+          onRowClick={(p) => router.push(`/personnel/${p.id}?dari=${encodeURIComponent(window.location.search.slice(1))}`)}
           columns={[
             { key: 'name', label: 'Nama', render: (p) => (<div><strong>{p.name}</strong><div className="muted">{p.nip ? `NIP ${p.nip}` : 'NIP belum diisi'}{p.nrp ? ` · NRP ${p.nrp}` : ''} · {p.nikLast4 ? `NIK ${p.nik}` : <span className="text-red">NIK belum diisi</span>}</div></div>) },
             { key: 'category', label: 'Kategori', render: (p) => (<div>{labelOf(p.category)}{p.boronganType && <div className="muted">{p.boronganType}</div>}</div>) },
@@ -56,7 +57,7 @@ export default function PersonnelClient({ sites, rows, total, page, canEdit, can
       <Pager page={page} total={total} />
 
       <Modal open={adding} onClose={() => setAdding(false)} title="Tambah personel" subtitle="Satu NIK hanya untuk satu profil. Penempatan awal dibuat otomatis." size="modal-xl">
-        {adding && <PersonnelForm initial={{ ...EMPTY_PERSONNEL, siteId: sites.length === 1 ? sites[0].id : '' }} sites={sites.filter((s) => s.isActive)} canMedical canBank canEmployment={canEmployment} identityLater={identityLater}
+        {adding && <PersonnelForm initial={{ ...EMPTY_PERSONNEL, siteId: sites.length === 1 ? sites[0].id : siteId, ...(view === 'STAFF' ? { category: 'STAFF' } : {}) }} sites={sites.filter((s) => s.isActive)} canMedical canBank canEmployment={canEmployment} identityLater={identityLater}
           onDone={(r) => { setAdding(false); router.push('/personnel/' + r.id); }} />}
       </Modal>
       <Modal open={importing} onClose={() => setImporting(false)} title="Import personel dari Excel" subtitle="File divalidasi dan ditinjau sebelum disimpan." size="modal-xl">

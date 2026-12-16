@@ -222,7 +222,11 @@ export async function setWorkStatus(user, id, body, db = null) {
 // ─── Daftar & pencarian ─────────────────────────────────────────────────────
 export function personnelWhere(user, f = {}) {
   const where = { ...siteFilter(user, f.siteId, 'currentSiteId') };
+  // Sub-menu Staff / Manpower / Arsip Karyawan; berlaku juga untuk export dengan alamat halaman yang sama.
+  const tab = String(f.tab ?? '').toUpperCase();
+  if (tab === 'MANPOWER') where.category = { not: 'STAFF' };
   if (f.category && CATEGORIES.includes(f.category)) where.category = f.category;
+  if (tab === 'STAFF') where.category = 'STAFF';
   if (f.workStatus && WORK_STATUSES.includes(f.workStatus)) where.workStatus = f.workStatus;
   if (f.employmentType === 'NONE') where.employmentType = null;
   else if (f.employmentType && EMPLOYMENT_TYPES.includes(f.employmentType)) where.employmentType = f.employmentType;
@@ -230,7 +234,7 @@ export function personnelWhere(user, f = {}) {
   else if (f.nip === 'SET') where.nip = { not: null };
   if (f.nik === 'NONE') where.nikHash = null;
   if (f.noCandidates) where.NOT = { permitMonitor: { is: { group: 'CALON' } } };
-  if (f.former === '1') where.isFormer = true;
+  if (f.former === '1' || tab === 'ARSIP') where.isFormer = true;
   else if (f.former !== 'all') where.isFormer = false;
   if (f.q) {
     const q = String(f.q).slice(0, 80).trim();
@@ -240,6 +244,12 @@ export function personnelWhere(user, f = {}) {
       : [{ name: { contains: q, mode: 'insensitive' } }, { nip: { contains: q, mode: 'insensitive' } }, { nrp: { contains: q } }, { code: { contains: q, mode: 'insensitive' } }, { position: { contains: q, mode: 'insensitive' } }, ...(/^\d{4}$/.test(q) ? [{ nikLast4: q }] : [])];
   }
   return where;
+}
+
+/** Jumlah orang per site untuk satu tampilan (VIEWS), dalam cakupan pengguna: { siteId: jumlah }. */
+export async function countBySite(user, view) {
+  const rows = await prisma.personnel.groupBy({ by: ['currentSiteId'], where: personnelWhere(user, { tab: view, noCandidates: view !== 'ARSIP' }), _count: true });
+  return Object.fromEntries(rows.filter((r) => r.currentSiteId).map((r) => [r.currentSiteId, r._count]));
 }
 
 export async function listPersonnel(user, f, { skip = 0, take = 50 } = {}) {

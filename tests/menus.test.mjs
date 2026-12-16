@@ -41,8 +41,8 @@ test('susunan menu: 12 menu, setiap halaman tepat di satu menu', () => {
 test('tautan menu mengikuti peran, sub-menu, dan menu yang dimatikan', () => {
   const links = (key, u) => navLinks(NAV_ITEMS.find((g) => g.key === key), u).map((l) => l.href);
   assert.deepEqual(links('kesehatan', user('HSE_SITE')), ['/mcu']);
-  assert.deepEqual(links('karyawan', { role: 'HSE_SITE' }), ['/personnel', '/placements']);
-  assert.deepEqual(links('karyawan', { role: 'HSE_SITE', workforce: true }).slice(0, 2), ['/personnel', '/personnel?tab=staff']);
+  assert.deepEqual(links('karyawan', { role: 'HSE_SITE' }), ['/personnel', '/personnel?tab=staff', '/personnel?tab=manpower', '/personnel?tab=arsip', '/placements']);
+  assert.deepEqual(navLinks(NAV_ITEMS.find((g) => g.key === 'karyawan'), { role: 'HSE_SITE' }).filter((l) => l.nested).map((l) => l.label), ['Staff', 'Manpower']);
   assert.deepEqual(links('roster', { role: 'HRD' }), ['/roster?tab=board', '/roster?tab=leaves', '/roster?tab=policies', '/mobilization']);
   assert.deepEqual(links('hrd', { role: 'HO_HSE' }), []);
   assert.deepEqual(links('pengaturan', { role: 'HSE_SITE' }), ['/sites']);

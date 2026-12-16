@@ -40,7 +40,7 @@ export default function DashboardClient({ sites, data, userName, scope, compact 
       ]} />
 
       <div className="kpi-grid">
-        <Kpi label="Total personel" value={fmtNum(data.totals.personnel)} icon={Users} tone="navy" href={sites.length > 1 ? '/personnel?tab=lengkap' : '/personnel'} />
+        <Kpi label="Total personel" value={fmtNum(data.totals.personnel)} icon={Users} tone="navy" href="/personnel" />
         <Kpi label="Staff" value={fmtNum(data.totals.categories.STAFF ?? 0)} icon={Building} tone="blue" href="/personnel?category=STAFF" />
         <Kpi label="Harian Kantor" value={fmtNum(data.totals.categories.HARIAN_KANTOR ?? 0)} icon={Users} tone="green" href="/personnel?category=HARIAN_KANTOR" />
         <Kpi label="Harian Mandor" value={fmtNum(data.totals.categories.MANPOWER ?? 0)} icon={HardHat} tone="orange" href="/personnel?category=MANPOWER" />

@@ -76,7 +76,7 @@ export default function Sidebar({ user, isOpen, setIsOpen, onSupport }) {
   if (!user) return null;
   const role = user.role;
   const activeTab = activePath && MODULE_TABS[activePath] ? currentTab(activePath, searchParams.get(MODULE_TABS[activePath].param), role) : null;
-  const isCurrent = (link) => link.path === activePath && link.tab === (link.path === '/personnel' && !user.workforce ? null : activeTab);
+  const isCurrent = (link) => link.path === activePath && link.tab === activeTab;
   const hiddenFromOthers = (href) => user.disabledMenus?.includes(moduleOf(href));
   const offMark = (href) => hiddenFromOthers(href) && <span className="nav-off" title="Tidak tampil untuk pengguna lain"><EyeOff size={14} aria-label="Tidak tampil untuk pengguna lain" /></span>;
 
@@ -143,7 +143,7 @@ export default function Sidebar({ user, isOpen, setIsOpen, onSupport }) {
                     <Link
                       key={link.href}
                       href={link.href}
-                      className={`nav-subitem ${isCurrent(link) ? 'active' : ''}`}
+                      className={`nav-subitem ${link.nested ? 'nested' : ''} ${isCurrent(link) ? 'active' : ''}`}
                       aria-current={isCurrent(link) ? 'page' : undefined}
                       onClick={() => setIsOpen?.(false)}
                     >
