@@ -28,11 +28,9 @@ export default function UsersClient({ users, sites, currentUserId }) {
 
   const save = async (e) => {
     e.preventDefault();
-    const body = { ...form };
-    const id = body.id;
-    delete body.id;
-    if (!body.password) delete body.password;
-    if (!body.region) body.region = null;
+    // Hanya kirim isian formulir; data baris lain (login terakhir, operator, dll.) ditolak server.
+    const { id, name, email, password, role, region, isShared, isActive, siteIds } = form;
+    const body = { name, email, role, region: region || null, isShared, isActive, siteIds, ...(password ? { password } : {}) };
     const ok = await submit(id ? `/api/users/${id}` : '/api/users', { method: id ? 'PUT' : 'POST', body });
     if (ok) setForm(null);
   };

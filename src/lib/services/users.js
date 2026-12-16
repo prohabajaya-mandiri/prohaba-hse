@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs';
-import { randomBytes } from 'node:crypto';
 import { prisma } from '../prisma.js';
 import { ROLES } from '../access.js';
+import { randomPassword, sitePassword } from '../initial-password.js';
 import { audit, diff } from '../audit.js';
 import { bool, choice, ensure, object, optionalChoice, text } from '../validation.js';
 import { readUpload, storeFile } from '../files.js';
@@ -93,7 +93,9 @@ export async function deleteUser(id, actor) {
 
 // Reset akses: kata sandi sementara ditampilkan sekali kepada HO HSE.
 export async function resetPassword(id, actor) {
-  const temp = randomBytes(9).toString('base64url');
+  const target = await prisma.user.findUnique({ where: { id }, select: { role: true, sites: { select: { site: { select: { name: true } } } } } });
+  ensure(target, 'Pengguna tidak ditemukan.', 404);
+  const temp = target.role === 'HSE_SITE' ? sitePassword(target.sites[0]?.site.name) : randomPassword();
   await prisma.$transaction(async (tx) => {
     await tx.user.update({ where: { id }, data: { password: await bcrypt.hash(temp, 12), sessionVersion: { increment: 1 } } });
     await audit(tx, actor, { action: 'UPDATE', module: 'users', recordId: id, note: 'Reset kata sandi' });

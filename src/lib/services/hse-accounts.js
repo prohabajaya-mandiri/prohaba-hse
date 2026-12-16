@@ -1,5 +1,5 @@
 import bcrypt from 'bcryptjs';
-import { createHash, randomInt } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import * as XLSX from 'xlsx';
 import { prisma } from '../prisma.js';
 import { actorName, audit, diff } from '../audit.js';
@@ -7,15 +7,13 @@ import { decrypt, encrypt, lookupHash, maskNik } from '../crypto.js';
 import { isHsePosition, matchPerson, parseHseForm, shirtTotals } from '../domain/hse-account.js';
 import { nikInfo } from '../domain/personnel.js';
 import { waNumber } from '../domain/registration.js';
+import { sitePassword } from '../initial-password.js';
 import { choice, ensure, id as parseId, InputError, object, text } from '../validation.js';
 import { notifyRoles } from './notify.js';
 import { checkDuplicate, encryptSensitive } from './personnel.js';
 
 const PUBLIC_ACTOR = { id: null, name: 'Formulir data HSE' };
 const OPEN = ['TERISI', 'DIKEMBALIKAN'];
-// Tanpa huruf/angka yang mirip (0/o, 1/l/i) agar mudah diketik ulang dari WhatsApp.
-const PASSWORD_CHARS = 'abcdefghjkmnpqrstuvwxyz23456789';
-const newPassword = () => Array.from({ length: 12 }, () => PASSWORD_CHARS[randomInt(PASSWORD_CHARS.length)]).join('');
 const readData = (request) => JSON.parse(decrypt(request.dataEnc));
 const toDate = (iso) => (iso ? new Date(iso + 'T00:00:00Z') : null);
 const SITE = { select: { id: true, code: true, name: true, isHo: true } };
@@ -151,7 +149,7 @@ export async function decideHseRequest(user, id, body) {
     };
     await tx.personnel.update({ where: { id: p.id }, data: update });
     // Kata sandi awal hanya dikembalikan sekali ke HO HSE; yang disimpan hash-nya.
-    const password = newPassword();
+    const password = sitePassword(p.currentSite.name);
     const account = await tx.user.create({
       data: { name: p.name, email: request.email, password: await bcrypt.hash(password, 12), role: 'HSE_SITE', personnelId: p.id, sites: { create: [{ siteId: p.currentSiteId }] } },
       select: { id: true },
