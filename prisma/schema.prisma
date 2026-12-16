@@ -26,6 +26,7 @@ model User {
   lastLoginAt    DateTime?
   avatarFileId   String? // FileObject foto profil (entityType AVATAR)
   themeColor     String? // warna tema pilihan pengguna (domain/profile.js)
+  personnelId    String?   @unique // data karyawan pemilik akun (akun HSE site)
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
@@ -33,6 +34,29 @@ model User {
   operators     Operator[]
   notifications Notification[]
   auditLogs     AuditLog[]
+  personnel     Personnel?     @relation(fields: [personnelId], references: [id])
+}
+
+// Isian data & permintaan akun HSE dari formulir umum /data-hse, dicocokkan ke karyawan oleh HO HSE.
+model HseAccountRequest {
+  id            String     @id @default(cuid())
+  name          String // nama, jabatan, dan site menurut pengisi
+  position      String
+  siteId        String
+  personnelId   String? // diisi saat disetujui
+  status        String     @default("TERISI") // TERISI | DIKEMBALIKAN | DISETUJUI
+  email         String // unik selama TERISI (indeks parsial di migrasi)
+  dataEnc       String? // isian (JSON terenkripsi), dikosongkan setelah disetujui
+  consentAt     DateTime // persetujuan pemrosesan data pribadi
+  decidedAt     DateTime?
+  decidedByName String?
+  decisionNote  String?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  site          Site       @relation(fields: [siteId], references: [id])
+  personnel     Personnel? @relation(fields: [personnelId], references: [id], onDelete: SetNull)
+
+  @@index([status])
 }
 
 model UserSite {
@@ -148,6 +172,7 @@ model Site {
   correctiveActions CorrectiveAction[]
   fitSessions      FitSession[]
   alcoholTests     AlcoholTest[]
+  hseRequests   HseAccountRequest[]
 }
 
 model Project {
@@ -254,6 +279,8 @@ model Personnel {
   recommendations HrRecommendation[]
   incidentVictims IncidentVictim[]
   permitMonitor PermitMonitor?
+  user          User?
+  hseRequests   HseAccountRequest[]
 
   @@index([currentSiteId, category, workStatus])
   @@index([name])

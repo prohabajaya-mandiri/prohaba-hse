@@ -1,5 +1,7 @@
 // Label tampilan & warna badge untuk seluruh kode status (dipakai client & server).
 export const LABELS = {
+  // data & akun HSE
+  BELUM_MENGISI: 'Belum mengisi', TERISI: 'Perlu diperiksa', DIKEMBALIKAN: 'Dikembalikan', AKUN_AKTIF: 'Akun aktif',
   // status kerja
   ACTIVE: 'Active', CUTI: 'Cuti', SAKIT: 'Sakit', MCU: 'MCU', RESIGN: 'Resign', PHK: 'PHK', DIRUMAHKAN: 'Dirumahkan', MUTASI: 'Mutasi',
   ENDED: 'Berakhir',
@@ -72,6 +74,7 @@ export const labelOf = (v) => LABELS[v] ?? v;
 
 const green = 'badge-success', yellow = 'badge-warning', red = 'badge-danger', blue = 'badge-info', navy = 'badge-navy', orange = 'badge-orange', gray = 'badge-gray';
 export const STATUS_STYLES = {
+  BELUM_MENGISI: gray, TERISI: yellow, DIKEMBALIKAN: orange, AKUN_AKTIF: green,
   PKWT: blue, PKWTT: green, MENUNGGU: yellow, DISETUJUI: green, DITOLAK: red,
   ACTIVE: green, CUTI: blue, SAKIT: orange, MCU: navy, RESIGN: gray, PHK: red, DIRUMAHKAN: yellow, MUTASI: navy, ENDED: gray,
   FIT: green, FOLLOW_UP: yellow, UNFIT: red, PENDING: gray, PROSES: blue, BELUM_MCU: gray, FU_TERLAMBAT: red, MCU_KEDALUWARSA: red,

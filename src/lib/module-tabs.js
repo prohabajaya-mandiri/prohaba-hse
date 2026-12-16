@@ -62,6 +62,15 @@ export const MODULE_TABS = {
       ['alcohol', 'Tes alkohol'],
     ],
   },
+  '/users': {
+    param: 'tab',
+    root: true,
+    nested: ['isian', 'baju'],
+    items: [
+      ['isian', 'Data & Akun HSE'],
+      ['baju', 'Ukuran Baju'],
+    ],
+  },
   '/inspections': {
     param: 'tab',
     items: [
