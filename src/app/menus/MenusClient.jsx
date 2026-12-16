@@ -6,7 +6,7 @@ import { Card, useSubmit } from '@/components/ui';
 import { canToggleMenu, moduleOf } from '@/lib/access';
 
 const GROUPS = NAV_ITEMS
-  .map((g) => ({ section: g.section, items: g.items.map((i) => ({ ...i, key: moduleOf(i.href) })).filter((i) => canToggleMenu(i.key)) }))
+  .map((g) => ({ section: g.label, items: g.items.map((i) => ({ ...i, key: moduleOf(i.href) })).filter((i) => canToggleMenu(i.key)) }))
   .filter((g) => g.items.length);
 const ALL = GROUPS.flatMap((g) => g.items.map((i) => i.key));
 

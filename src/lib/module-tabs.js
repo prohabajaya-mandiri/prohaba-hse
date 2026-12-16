@@ -1,3 +1,5 @@
+import { menuVisible } from './access.js';
+
 // Sub-menu modul yang tampil di sidebar. Setiap sub-menu adalah tampilan pada
 // halaman modulnya, dipilih lewat ?tab= sehingga bisa dibuka langsung dan
 // tetap terpilih saat halaman dimuat ulang. Aman dipakai di client.
@@ -55,7 +57,7 @@ export const MODULE_TABS = {
   '/fit-to-work': {
     param: 'tab',
     items: [
-      ['screening', 'Skrining hari ini'],
+      ['screening', 'Skrining Fit to Work'],
       ['sessions', 'Berkas P5M / Safety Talk'],
       ['alcohol', 'Tes alkohol'],
     ],
@@ -65,7 +67,7 @@ export const MODULE_TABS = {
     items: [
       ['list', 'Riwayat inspeksi'],
       ['units', 'Status unit (P2H)'],
-      ['templates', 'Template checklist', ['HO_HSE']],
+      ['templates', 'Template inspeksi', ['HO_HSE']],
     ],
   },
 };
@@ -83,4 +85,18 @@ export function currentTab(path, value, role) {
 
 export function tabLabel(path, key) {
   return tabsFor(path).find(([k]) => k === key)?.[1] ?? '';
+}
+
+/**
+ * Tautan satu menu sidebar sesuai hak akses: tiap halaman, atau sub-menunya bila ada.
+ * Sub-menu Master Data Karyawan hanya untuk site dengan alur calon & permit (user.workforce).
+ */
+export function navLinks(group, user) {
+  return group.items.filter((item) => menuVisible(user, item.href)).flatMap((item) => {
+    const config = MODULE_TABS[item.href];
+    const tabs = item.href === '/personnel' && !user.workforce ? [] : tabsFor(item.href, user.role);
+    const page = { href: item.href, path: item.href, tab: null, label: item.label };
+    const subs = tabs.map(([key, label]) => ({ href: `${item.href}?${config.param}=${key}`, path: item.href, tab: key, label }));
+    return subs.length && !config.root ? subs : [page, ...subs];
+  });
 }

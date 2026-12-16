@@ -10,15 +10,15 @@ import { useDialog } from './DialogProvider';
 import { NAV_ITEMS } from './nav-items';
 import UserAvatar from './UserAvatar';
 import { useSubmit } from './ui';
-import { menuVisible, moduleOf, ROLE_LABELS } from '@/lib/access';
-import { MODULE_TABS, currentTab, tabsFor } from '@/lib/module-tabs';
+import { moduleOf, ROLE_LABELS } from '@/lib/access';
+import { MODULE_TABS, currentTab, navLinks } from '@/lib/module-tabs';
 
 const isActiveHref = (pathname, href) => pathname === href || pathname.startsWith(href + '/');
 
 // Setiap halaman merender AppLayout-nya sendiri, jadi Sidebar dipasang ulang
-// tiap kali halaman berganti. Posisi gulir dan modul yang dibuka/ditutup
+// tiap kali halaman berganti. Posisi gulir dan menu yang dibuka/ditutup
 // disimpan di sini agar tidak kembali ke awal. Hanya diubah di browser.
-const navMemory = { scrollTop: 0, expanded: {}, activeHref: null, anchor: null };
+const navMemory = { scrollTop: 0, expanded: {}, activeKey: null, anchor: null };
 
 export default function Sidebar({ user, isOpen, setIsOpen, onSupport }) {
   const pathname = usePathname();
@@ -26,20 +26,22 @@ export default function Sidebar({ user, isOpen, setIsOpen, onSupport }) {
   const { showConfirm } = useDialog();
   const { submit, busy } = useSubmit();
   const navRef = useRef(null);
-  const activeHref = NAV_ITEMS.flatMap((s) => s.items).find((i) => isActiveHref(pathname, i.href))?.href ?? null;
-  // Pilihan buka/tutup manual per modul. Modul aktif terbuka secara bawaan;
-  // saat berpindah ke modul lain, modul tujuannya dibuka kembali.
+  const activeGroup = NAV_ITEMS.find((g) => g.items.some((i) => isActiveHref(pathname, i.href)));
+  const activeKey = activeGroup?.key ?? null;
+  const activePath = activeGroup?.items.find((i) => isActiveHref(pathname, i.href)).href ?? null;
+  // Pilihan buka/tutup manual per menu. Menu aktif terbuka secara bawaan;
+  // saat berpindah ke menu lain, menu tujuannya dibuka kembali.
   const [expanded, setExpanded] = useState(() => {
-    if (activeHref === navMemory.activeHref) return navMemory.expanded;
+    if (activeKey === navMemory.activeKey) return navMemory.expanded;
     const next = { ...navMemory.expanded };
-    delete next[activeHref];
+    delete next[activeKey];
     return next;
   });
 
   useEffect(() => {
     navMemory.expanded = expanded;
-    navMemory.activeHref = activeHref;
-  }, [expanded, activeHref]);
+    navMemory.activeKey = activeKey;
+  }, [expanded, activeKey]);
 
   useLayoutEffect(() => {
     const nav = navRef.current;
@@ -52,7 +54,7 @@ export default function Sidebar({ user, isOpen, setIsOpen, onSupport }) {
       const box = nav.getBoundingClientRect();
       if (anchor && current.getAttribute('href') === anchor.href) {
         // Menu yang baru diklik tetap di posisi yang sama di layar, walau
-        // sub-menu modul sebelumnya ikut tertutup dan isi sidebar bergeser.
+        // sub-menu sebelumnya ikut tertutup dan isi sidebar bergeser.
         nav.scrollTop += current.getBoundingClientRect().top - box.top - anchor.top;
       }
       // Pastikan menu aktif terlihat, mis. saat halaman dibuka dari luar sidebar.
@@ -73,8 +75,12 @@ export default function Sidebar({ user, isOpen, setIsOpen, onSupport }) {
 
   if (!user) return null;
   const role = user.role;
+  const activeTab = activePath && MODULE_TABS[activePath] ? currentTab(activePath, searchParams.get(MODULE_TABS[activePath].param), role) : null;
+  const isCurrent = (link) => link.path === activePath && link.tab === (link.path === '/personnel' && !user.workforce ? null : activeTab);
   const hiddenFromOthers = (href) => user.disabledMenus?.includes(moduleOf(href));
   const offMark = (href) => hiddenFromOthers(href) && <span className="nav-off" title="Tidak tampil untuk pengguna lain"><EyeOff size={14} aria-label="Tidak tampil untuk pengguna lain" /></span>;
+
+  const demoMark = (group) => group.demo && <span className="nav-demo" title="Masih dikembangkan">Demo</span>;
 
   const handleLogout = async () => {
     if (await showConfirm('Apakah Anda yakin ingin keluar dari aplikasi?', 'Keluar')) signOut({ callbackUrl: '/login' });
@@ -101,86 +107,58 @@ export default function Sidebar({ user, isOpen, setIsOpen, onSupport }) {
         onScroll={(e) => { navMemory.scrollTop = e.currentTarget.scrollTop; }}
         onClickCapture={rememberClick}
       >
-        {NAV_ITEMS.map((section) => {
-          const visible = section.items.filter((item) => menuVisible(user, item.href));
-          if (!visible.length && !section.support) return null;
+        {NAV_ITEMS.map((group) => {
+          const links = navLinks(group, user);
+          if (!links.length) return null;
+          const active = group.key === activeKey;
+          const Icon = group.icon;
+          // Menu berisi satu halaman langsung dibuka, tanpa sub-menu.
+          if (links.length === 1) {
+            const [link] = links;
+            return (
+              <Link key={group.key} href={link.href} className={`nav-item ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined} onClick={() => setIsOpen?.(false)}>
+                <Icon className="nav-icon" aria-hidden />
+                <span className="nav-label">{link.label}</span>{demoMark(group)}{offMark(link.path)}
+              </Link>
+            );
+          }
+          const open = expanded[group.key] ?? active;
+          const subId = `nav-sub-${group.key}`;
           return (
-            <div key={section.section} className="nav-section">
-              <div className="nav-section-label">{section.section}</div>
-              {section.support && (
-                <button type="button" className="nav-item nav-support" title="Kirim aduan ke HO HSE" onClick={() => { setIsOpen?.(false); onSupport?.(); }}>
-                  <MessageSquareWarning className="nav-icon" aria-hidden />
-                  <span className="nav-label">Aduan</span>
-                </button>
+            <div key={group.key} className={`nav-group ${open ? 'open' : ''}`}>
+              <button
+                type="button"
+                className={`nav-item has-sub ${active ? 'active' : ''}`}
+                aria-expanded={open}
+                aria-controls={subId}
+                onClick={() => setExpanded((e) => ({ ...e, [group.key]: !open }))}
+              >
+                <Icon className="nav-icon" aria-hidden />
+                <span className="nav-label">{group.label}</span>{demoMark(group)}
+                <ChevronDown className="nav-caret" aria-hidden />
+              </button>
+              {open && (
+                <div className="nav-sub" id={subId}>
+                  {links.map((link) => (
+                    <Link
+                      key={link.href}
+                      href={link.href}
+                      className={`nav-subitem ${isCurrent(link) ? 'active' : ''}`}
+                      aria-current={isCurrent(link) ? 'page' : undefined}
+                      onClick={() => setIsOpen?.(false)}
+                    >
+                      {link.label}{offMark(link.path)}
+                    </Link>
+                  ))}
+                </div>
               )}
-              {visible.map((item) => {
-                const active = item.href === activeHref;
-                const Icon = item.icon;
-                const subs = item.href === '/personnel' && !user.workforce ? [] : tabsFor(item.href, role);
-                const config = MODULE_TABS[item.href];
-                const open = subs.length > 0 && (expanded[item.href] ?? active);
-                const activeSub = active && config ? currentTab(item.href, searchParams.get(config.param), role) : null;
-                const subId = `nav-sub${item.href.replace(/\//g, '-')}`;
-                return (
-                  <div key={item.href} className={`nav-group ${open ? 'open' : ''}`}>
-                    {subs.length > 0 && config.root ? (
-                      <Link
-                        href={item.href}
-                        className={`nav-item has-sub nav-root ${active ? 'active' : ''} ${active && !activeSub ? 'selected' : ''}`}
-                        aria-current={active && !activeSub ? 'page' : undefined}
-                        aria-expanded={open}
-                        onClick={() => { setExpanded((e) => ({ ...e, [item.href]: active && !activeSub ? !open : true })); setIsOpen?.(false); }}
-                      >
-                        <Icon className="nav-icon" aria-hidden />
-                        <span className="nav-label">{item.label}</span>{offMark(item.href)}
-                        <ChevronDown className="nav-caret" aria-hidden />
-                      </Link>
-                    ) : subs.length > 0 ? (
-                      // Seluruh baris modul menjadi tombol buka/tutup; navigasi
-                      // ke halaman modul lewat sub-menunya.
-                      <button
-                        type="button"
-                        className={`nav-item has-sub ${active ? 'active' : ''}`}
-                        aria-expanded={open}
-                        aria-controls={subId}
-                        onClick={() => setExpanded((e) => ({ ...e, [item.href]: !open }))}
-                      >
-                        <Icon className="nav-icon" aria-hidden />
-                        <span className="nav-label">{item.label}</span>{offMark(item.href)}
-                        <ChevronDown className="nav-caret" aria-hidden />
-                      </button>
-                    ) : (
-                      <Link
-                        href={item.href}
-                        className={`nav-item ${active ? 'active' : ''}`}
-                        aria-current={active ? 'page' : undefined}
-                        onClick={() => setIsOpen?.(false)}
-                      >
-                        <Icon className="nav-icon" aria-hidden />
-                        <span className="nav-label">{item.label}</span>{offMark(item.href)}
-                      </Link>
-                    )}
-                    {open && (
-                      <div className="nav-sub" id={subId}>
-                        {subs.map(([key, label]) => (
-                          <Link
-                            key={key}
-                            href={`${item.href}?${config.param}=${key}`}
-                            className={`nav-subitem ${activeSub === key ? 'active' : ''}`}
-                            aria-current={activeSub === key ? 'page' : undefined}
-                            onClick={() => setIsOpen?.(false)}
-                          >
-                            {label}
-                          </Link>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
             </div>
           );
         })}
+        <button type="button" className="nav-item nav-support" title="Kirim aduan ke HO HSE" onClick={() => { setIsOpen?.(false); onSupport?.(); }}>
+          <MessageSquareWarning className="nav-icon" aria-hidden />
+          <span className="nav-label">Aduan</span>
+        </button>
         {role === 'HO_HSE' && user.disabledMenus?.length > 0 && (
           <button type="button" className="nav-item nav-show-all" aria-pressed={user.showAllMenus} disabled={busy} onClick={() => submit('/api/menus', { method: 'PATCH', body: { showAll: !user.showAllMenus } })}>
             {user.showAllMenus ? <EyeOff className="nav-icon" aria-hidden /> : <Eye className="nav-icon" aria-hidden />}

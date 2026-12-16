@@ -5,10 +5,14 @@ import { usePathname } from 'next/navigation';
 import Sidebar from './Sidebar';
 import Header from './Header';
 import SupportWidget from './SupportWidget';
+import DemoGate from './DemoGate';
+import { NAV_ITEMS } from './nav-items';
+import { moduleOf } from '@/lib/access';
 import { applyAccent } from '@/lib/accent';
 
 export default function AppLayout({ children, title, subtitle, user }) {
   const pathname = usePathname();
+  const demo = NAV_ITEMS.find((g) => g.demo && g.items.some((i) => moduleOf(i.href) === moduleOf(pathname)));
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [openedAt, setOpenedAt] = useState(pathname);
   const [supportOpen, setSupportOpen] = useState(false);
@@ -39,7 +43,7 @@ export default function AppLayout({ children, title, subtitle, user }) {
         {/* Hanya memudar, tanpa geser/skala: transform pada pembungkus akan
             membuat modal berposisi fixed ikut bergeser. */}
         <main id="main-content" className="page-container page-enter">
-          {children}
+          {demo ? <DemoGate key={demo.key} menu={demo}>{children}</DemoGate> : children}
         </main>
         <footer className="app-footer no-print">
           <span>© {new Date().getFullYear()} PT. Prohaba Jaya Mandiri</span>
