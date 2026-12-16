@@ -145,12 +145,12 @@ async function checkForeman(db, foremanId, selfId) {
 /** HO HSE boleh menambah karyawan dengan NIK & alamat KTP menyusul; profilnya ditandai "NIK belum diisi". */
 export const identityLaterOnCreate = (user) => user?.role === 'HO_HSE';
 
-export async function createPersonnel(user, body, ktpFile) {
+export async function createPersonnel(user, body, ktpFile, db = null) {
   const siteId = requireSite(user, body.siteId);
   const lateIdentity = identityLaterOnCreate(user);
   if (lateIdentity) for (const k of ['nik', 'ktpAddress']) if (!String(body[k] ?? '').trim()) delete body[k];
   const { v, sensitive } = parsePersonnel(body, null, { user, lateIdentity });
-  return prisma.$transaction(async (tx) => {
+  const run = async (tx) => {
     const site = await siteExists(tx, siteId);
     checkSiteRules(v, site.code);
     if (sensitive.nik) await checkDuplicate(tx, sensitive.nik);
@@ -174,7 +174,8 @@ export async function createPersonnel(user, body, ktpFile) {
     if (ktpFile) await saveKtp(tx, user, person, ktpFile);
     await audit(tx, user, { action: 'CREATE', module: 'personnel', recordId: person.id, siteId, after: { ...v, nrp, code, nik: sensitive.nik ? maskNik(sensitive.nik.slice(-4)) : 'menyusul' } });
     return { id: person.id, code };
-  }, { timeout: 20000 });
+  };
+  return db ? run(db) : prisma.$transaction(run, { timeout: 20000 });
 }
 
 async function saveKtp(tx, user, person, file) {
@@ -205,16 +206,17 @@ export async function updatePersonnel(user, id, body, ktpFile) {
   }, { timeout: 20000 });
 }
 
-export async function setWorkStatus(user, id, body) {
+export async function setWorkStatus(user, id, body, db = null) {
   object(body, ['workStatus', 'note']);
   const status = choice(body.workStatus, WORK_STATUSES, 'Status kerja');
-  const existing = await scopedPersonnel(user, id);
-  return prisma.$transaction(async (tx) => {
+  const existing = await scopedPersonnel(user, id, db ?? undefined);
+  const run = async (tx) => {
     await tx.personnel.update({ where: { id }, data: { workStatus: status, isFormer: INACTIVE_STATUSES.includes(status) } });
     if (!INACTIVE_STATUSES.includes(status)) await tx.permitMonitor.updateMany({ where: { personnelId: id, archiveReason: { not: null } }, data: { archiveReason: null, archivedAt: null, archiveNote: null } });
     await audit(tx, user, { action: 'UPDATE', module: 'personnel', recordId: id, siteId: existing.currentSiteId, before: { workStatus: existing.workStatus }, after: { workStatus: status }, note: text(body.note, 'Catatan', 500, true) });
     return { id, workStatus: status };
-  });
+  };
+  return db ? run(db) : prisma.$transaction(run);
 }
 
 // ─── Daftar & pencarian ─────────────────────────────────────────────────────

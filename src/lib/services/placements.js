@@ -33,9 +33,9 @@ export async function listPlacements(user, f, { skip = 0, take = 50 } = {}) {
   return { rows, total, mutations };
 }
 
-export async function requestMutation(user, body) {
+export async function requestMutation(user, body, db = null) {
   object(body, ['personnelId', 'toSiteId', 'toPosition', 'effectiveDate', 'reason']);
-  const person = await scopedPersonnel(user, id(body.personnelId, 'Personel'));
+  const person = await scopedPersonnel(user, id(body.personnelId, 'Personel'), db ?? undefined);
   const toSiteId = id(body.toSiteId, 'Site tujuan');
   ensure(!person.isFormer, 'Mantan personel tidak dapat dimutasi.');
   const data = {
@@ -44,7 +44,7 @@ export async function requestMutation(user, body) {
     effectiveDate: date(body.effectiveDate, 'Tanggal efektif'),
     reason: text(body.reason, 'Alasan', 1000),
   };
-  return prisma.$transaction(async (tx) => {
+  const run = async (tx) => {
     const site = await siteExists(tx, toSiteId);
     ensure(site.isActive, 'Site tujuan tidak aktif.');
     const active = await tx.placement.findFirst({ where: { personnelId: person.id, status: 'ACTIVE' } });
@@ -62,15 +62,16 @@ export async function requestMutation(user, body) {
       link: '/approvals', severity: 'WARNING', dedupeKey: 'mutation-submit-' + m.id,
     });
     return m;
-  });
+  };
+  return db ? run(db) : prisma.$transaction(run);
 }
 
-export async function decideMutation(user, mutationId, body) {
+export async function decideMutation(user, mutationId, body, db = null) {
   if (!canDecideMutation(user)) throw new InputError('Mutasi hanya disahkan HO HSE.', 403);
   object(body, ['decision', 'note']);
   const decision = choice(body.decision, ['APPROVE', 'REJECT'], 'Keputusan');
   const note = text(body.note, 'Catatan', 1000, decision === 'APPROVE');
-  return prisma.$transaction(async (tx) => {
+  const run = async (tx) => {
     const m = await tx.mutation.findUnique({ where: { id: mutationId }, include: { personnel: true, toSite: true } });
     ensure(m, 'Mutasi tidak ditemukan.', 404);
     ensure(m.status === 'PENDING', 'Mutasi sudah diputuskan.', 409);
@@ -97,7 +98,8 @@ export async function decideMutation(user, mutationId, body) {
       severity: decision === 'APPROVE' ? 'INFO' : 'WARNING',
     });
     return { ok: true };
-  });
+  };
+  return db ? run(db) : prisma.$transaction(run);
 }
 
 export async function cancelMutation(user, mutationId) {
@@ -113,10 +115,10 @@ export async function cancelMutation(user, mutationId) {
 }
 
 /** Penempatan baru untuk personel tanpa penempatan aktif (mis. direkrut kembali). */
-export async function createPlacement(user, body) {
+export async function createPlacement(user, body, db = null) {
   object(body, ['personnelId', 'siteId', 'position', 'startDate', 'notes']);
   ensure(['HO_HSE', 'HSE_SITE'].includes(user.role), 'Hanya HSE yang dapat membuat penempatan.', 403);
-  const person = await prisma.personnel.findUnique({ where: { id: id(body.personnelId, 'Personel') } });
+  const person = await (db ?? prisma).personnel.findUnique({ where: { id: id(body.personnelId, 'Personel') } });
   ensure(person, 'Personel tidak ditemukan.', 404);
   const siteId = requireSite(user, body.siteId);
   // HSE Site boleh menempatkan ulang mantan personel ke sitenya; personel aktif di site lain hanya lewat mutasi.
@@ -124,7 +126,7 @@ export async function createPlacement(user, body) {
     throw new InputError('Personel aktif di site lain; gunakan pengajuan mutasi.', 403);
   }
   const data = { siteId, position: text(body.position ?? person.position, 'Jabatan', 100), startDate: date(body.startDate, 'Tanggal mulai'), notes: text(body.notes, 'Catatan', 500, true) };
-  return prisma.$transaction(async (tx) => {
+  const run = async (tx) => {
     const active = await tx.placement.findFirst({ where: { personnelId: person.id, status: 'ACTIVE' } });
     ensure(!active, 'Personel masih memiliki penempatan aktif; akhiri dulu atau ajukan mutasi.', 409);
     const row = await tx.placement.create({ data: { ...data, personnelId: person.id, status: 'ACTIVE', createdBy: user.id } });
@@ -132,7 +134,8 @@ export async function createPlacement(user, body) {
     await assignNrp(tx, person.id, await siteExists(tx, siteId), data.startDate);
     await audit(tx, user, { action: 'CREATE', module: 'placements', recordId: row.id, siteId, after: { person: person.code, ...data } });
     return row;
-  });
+  };
+  return db ? run(db) : prisma.$transaction(run);
 }
 
 /**

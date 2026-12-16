@@ -7,13 +7,15 @@ import { Badge, DataTable, FilterBar, Modal, Pager, useSubmit } from '@/componen
 import { categoriesFor, EMPLOYMENT_TYPES, WORK_STATUSES } from '@/lib/domain/personnel';
 import { formatDate } from '@/lib/dates';
 import { labelOf } from '@/lib/labels';
+import HrdImport from './HrdImport';
 import PersonnelForm, { EMPTY_PERSONNEL } from './PersonnelForm';
 
-export default function PersonnelClient({ sites, rows, total, page, canEdit, canEmployment, identityLater }) {
+export default function PersonnelClient({ sites, rows, total, page, canEdit, canEmployment, identityLater, canHrd }) {
   const router = useRouter();
   const params = useSearchParams();
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [hrd, setHrd] = useState(false);
 
   return (
     <div className="stack">
@@ -28,6 +30,7 @@ export default function PersonnelClient({ sites, rows, total, page, canEdit, can
         { name: 'former', label: 'Data', type: 'select', allLabel: 'Personel aktif', options: [['1', 'Mantan & non aktif'], ['all', 'Semua']] },
       ]}>
         <a className="btn btn-outline" href={'/api/personnel/export?' + params.toString()}><Download size={16} /> Export</a>
+        {canHrd && <button type="button" className="btn btn-outline" onClick={() => setHrd(true)}><FileSpreadsheet size={16} /> Import data HRD</button>}
         {canEdit && <button className="btn btn-outline" onClick={() => setImporting(true)}><Upload size={16} /> Import Excel</button>}
         {canEdit && <button className="btn btn-primary" onClick={() => setAdding(true)}><UserPlus size={16} /> Tambah</button>}
       </FilterBar>
@@ -58,6 +61,9 @@ export default function PersonnelClient({ sites, rows, total, page, canEdit, can
       </Modal>
       <Modal open={importing} onClose={() => setImporting(false)} title="Import personel dari Excel" subtitle="File divalidasi dan ditinjau sebelum disimpan." size="modal-xl">
         {importing && <ImportPanel onDone={() => setImporting(false)} />}
+      </Modal>
+      <Modal open={hrd} onClose={() => setHrd(false)} title="Import data HRD" subtitle="Cocokkan daftar staff semua site dengan file dari admin HRD. Tidak ada yang tersimpan sebelum Anda setujui." size="modal-xl">
+        {hrd && <HrdImport onDone={() => setHrd(false)} />}
       </Modal>
     </div>
   );

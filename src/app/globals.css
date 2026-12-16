@@ -925,7 +925,7 @@ input[type="file"]::file-selector-button:hover { background: var(--gray-50); }
 .span-full { grid-column: 1 / -1; }
 
 /* Label yang membungkus input (pola formulir ringkas di beberapa halaman). */
-label:has(> .form-input, > .form-select, > input[type="file"], > textarea) {
+label:not(.btn):has(> .form-input, > .form-select, > input[type="file"], > textarea) {
   display: flex;
   flex-direction: column;
   gap: 6px;

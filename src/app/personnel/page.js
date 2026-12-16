@@ -39,7 +39,7 @@ export default async function PersonnelPage({ searchParams }) {
   return (
     <AppLayout title="Master Data Karyawan" subtitle="Data induk seluruh karyawan, dipakai juga oleh ERP Center" user={user}>
       {site && <ListTabs full />}
-      <PersonnelClient sites={sites} rows={data.rows} total={data.total} page={q.page} canEdit={canEdit} canEmployment={canSetEmployment(user)} identityLater={user.role === 'HO_HSE'} />
+      <PersonnelClient sites={sites} rows={data.rows} total={data.total} page={q.page} canEdit={canEdit} canEmployment={canSetEmployment(user)} identityLater={user.role === 'HO_HSE'} canHrd={user.role === 'HO_HSE'} />
     </AppLayout>
   );
 }
