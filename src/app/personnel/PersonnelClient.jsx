@@ -9,16 +9,14 @@ import { categoriesFor, EMPLOYMENT_TYPES, INACTIVE_STATUSES, readImportGrid, WOR
 import { formatDate } from '@/lib/dates';
 import { labelOf } from '@/lib/labels';
 import ExportPanel from './ExportPanel';
-import HrdImport from './HrdImport';
 import PersonnelForm, { EMPTY_PERSONNEL } from './PersonnelForm';
 import SyncPanel from './SyncPanel';
 
-export default function PersonnelClient({ view, siteId, sites, rows, total, page, canEdit, canEmployment, identityLater, canHrd, sync }) {
+export default function PersonnelClient({ view, siteId, sites, rows, total, page, canEdit, canEmployment, identityLater, sync }) {
   const router = useRouter();
   const params = useSearchParams();
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
-  const [hrd, setHrd] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const archived = view === 'ARSIP';
@@ -39,7 +37,6 @@ export default function PersonnelClient({ view, siteId, sites, rows, total, page
           ? <button type="button" className="btn btn-outline" onClick={() => setExporting(true)}><Download size={16} /> Export</button>
           : <a className="btn btn-outline" href={'/api/personnel/export?' + params.toString()}><Download size={16} /> Export</a>}
         {sync && !archived && <button type="button" className="btn btn-outline" onClick={() => setSyncing(true)}><RefreshCw size={16} /> Sinkron Excel</button>}
-        {canHrd && !archived && <button type="button" className="btn btn-outline" onClick={() => setHrd(true)}><FileSpreadsheet size={16} /> Import data HRD</button>}
         {canEdit && !archived && <button className="btn btn-outline" onClick={() => setImporting(true)}><Upload size={16} /> Import Excel</button>}
         {canEdit && !archived && <button className="btn btn-primary" onClick={() => setAdding(true)}><UserPlus size={16} /> Tambah</button>}
       </FilterBar>
@@ -76,9 +73,6 @@ export default function PersonnelClient({ view, siteId, sites, rows, total, page
       </Modal>
       <Modal open={syncing} onClose={() => setSyncing(false)} title="Sinkron dari Excel" subtitle="Hanya yang Anda centang yang disimpan." size="modal-xl">
         {syncing && <SyncPanel onDone={() => setSyncing(false)} />}
-      </Modal>
-      <Modal open={hrd} onClose={() => setHrd(false)} title="Import data HRD" subtitle="Cocokkan daftar staff semua site dengan file dari admin HRD. Tidak ada yang tersimpan sebelum Anda setujui." size="modal-xl">
-        {hrd && <HrdImport onDone={() => setHrd(false)} />}
       </Modal>
     </div>
   );

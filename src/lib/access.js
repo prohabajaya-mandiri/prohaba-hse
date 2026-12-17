@@ -153,8 +153,8 @@ export const canManageMaster = (user) => user?.role === 'HO_HSE';
 export const canDeleteRecord = (user) => user?.role === 'HO_HSE';
 // Status kepegawaian (PKWT/PKWTT) & akhir kontrak menyangkut hubungan kerja: hanya HRD dan HO HSE.
 export const EMPLOYMENT_ROLES = ['HRD', 'HO_HSE'];
-// Export berceklist, laporan mingguan, dan sinkron Excel: pusat data karyawan, hanya HO HSE dan HRD.
-export const canSyncPersonnel = (user) => ['HO_HSE', 'HRD'].includes(user?.role);
+// Export berceklist, laporan mingguan, dan sinkron Excel. HSE Site hanya untuk karyawan di site-nya.
+export const canSyncPersonnel = (user) => ['HO_HSE', 'HRD', 'HSE_SITE'].includes(user?.role);
 export const canSetEmployment = (user) => EMPLOYMENT_ROLES.includes(user?.role);
 
 // ─── Alur laporan HSE: Draft → dikirim HSE Site → diperiksa PJO/PM → disahkan HO ──

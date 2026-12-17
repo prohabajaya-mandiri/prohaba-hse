@@ -84,7 +84,7 @@ test('NRP format lama tetap dibaca sebagai NRP', () => {
   assert.deepEqual(planSync([row('11308005')], people(T))[0].changes.map((c) => [c.field, c.from, c.to]), [['nrp', '11308004', '11308005']]);
 });
 
-test('NIK tidak ditampilkan utuh; hak akses hanya HO HSE dan HRD', () => {
+test('NIK tidak ditampilkan utuh; hak akses HO HSE, HRD, dan HSE Site', () => {
   assert.equal(showValue('nik', '6402011203900001'), '…0001');
-  assert.deepEqual(['HO_HSE', 'HRD', 'HSE_SITE', 'DIREKSI'].map((role) => canSyncPersonnel({ role })), [true, true, false, false]);
+  assert.deepEqual(['HO_HSE', 'HRD', 'HSE_SITE', 'DIREKSI'].map((role) => canSyncPersonnel({ role })), [true, true, true, false]);
 });

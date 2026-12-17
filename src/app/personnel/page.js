@@ -57,7 +57,7 @@ export default async function PersonnelPage({ searchParams }) {
   return (
     <AppLayout title={title} subtitle={`${place} · ${data.total} orang`} user={user}>
       {top}
-      <PersonnelClient key={`${view}-${site?.id ?? ''}`} view={view} siteId={site?.id ?? ''} sites={sites} rows={data.rows} total={data.total} page={q.page} canEdit={canEdit} canEmployment={canSetEmployment(user)} identityLater={user.role === 'HO_HSE'} canHrd={user.role === 'HO_HSE'} sync={sync} />
+      <PersonnelClient key={`${view}-${site?.id ?? ''}`} view={view} siteId={site?.id ?? ''} sites={sites} rows={data.rows} total={data.total} page={q.page} canEdit={canEdit} canEmployment={canSetEmployment(user)} identityLater={user.role === 'HO_HSE'} sync={sync} />
     </AppLayout>
   );
 }

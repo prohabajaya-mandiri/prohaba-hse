@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { prisma } from '../prisma.js';
-import { canSeeSensitive, canSyncPersonnel, siteWhere } from '../access.js';
+import { canSeeSensitive, canSetEmployment, canSyncPersonnel, siteWhere } from '../access.js';
 import { audit } from '../audit.js';
 import { decrypt } from '../crypto.js';
 import { addDays, formatDate, iso, today, todayIso, toDate } from '../dates.js';
@@ -14,7 +14,7 @@ import { array, ensure, InputError, object, optionalDate } from '../validation.j
 import { checkSiteRules, parsePersonnel, personnelWhere, updatePersonnel } from './personnel.js';
 import { currentPermitEnd, MONITOR_PERMIT } from './permit-status.js';
 
-const allow = (user) => ensure(canSyncPersonnel(user), 'Fitur ini hanya untuk HO HSE dan HRD.', 403);
+const allow = (user) => ensure(canSyncPersonnel(user), 'Fitur ini hanya untuk HO HSE, HRD, dan HSE Site.', 403);
 const picked = (value, options, fallback) => {
   const list = String(value ?? '').split(',').filter((v) => Object.hasOwn(options, v));
   return list.length ? list : fallback;
@@ -86,7 +86,7 @@ export async function loadReport(user, q) {
   ]);
   const people = rows.map(openRow(user));
   const now = today();
-  return { options, people, now, site: sites.find((s) => s.id === options.siteId) ?? null, report: personnelReport({ people, left, sites, from: options.from, to: options.to, now }) };
+  return { options, people, now, site: sites.find((s) => s.id === options.siteId) ?? (sites.length === 1 ? sites[0] : null), report: personnelReport({ people, left, sites, from: options.from, to: options.to, now }) };
 }
 
 function columnsFor(people, groups) {
@@ -137,10 +137,14 @@ async function build(user, body, db = prisma) {
   for (const r of plan) {
     const p = people.get(r.code);
     if (!p) continue;
-    if (!canSeeSensitive(user, 'BANK') && r.changes.some((c) => c.field.startsWith('bank'))) {
-      r.changes = r.changes.filter((c) => !c.field.startsWith('bank'));
-      r.warnings.push('Rekening hanya dapat diubah oleh HRD.');
-    }
+    // Isian di luar hak pengguna dilewati, agar perbaikan lain di baris yang sama tetap bisa disimpan.
+    const skip = (locked, note) => {
+      if (!r.changes.some((c) => locked(c.field))) return;
+      r.changes = r.changes.filter((c) => !locked(c.field));
+      r.warnings.push(note);
+    };
+    if (!canSeeSensitive(user, 'BANK')) skip((f) => f.startsWith('bank'), 'Rekening hanya dapat diubah oleh HRD.');
+    if (!canSetEmployment(user)) skip((f) => ['employmentType', 'contractEndDate'].includes(f), 'Status kepegawaian dan akhir kontrak hanya dapat diubah oleh HRD atau HO HSE.');
     const edit = editBody(p, r.changes, foremen);
     const { v } = parsePersonnel(edit, p, { user, errors: r.errors });
     for (const c of r.changes) {

@@ -56,7 +56,7 @@ export default function ExportPanel({ sites, siteId: initialSite, view, counts, 
         <div className="form-group">
           <label className="form-label" htmlFor="exp-site">Site</label>
           <select id="exp-site" className="form-select" value={siteId} onChange={(e) => setSiteId(e.target.value)}>
-            <option value="">Semua site</option>
+            {sites.length !== 1 && <option value="">Semua site</option>}
             {sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
         </div>
