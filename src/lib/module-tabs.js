@@ -65,10 +65,9 @@ export const MODULE_TABS = {
   '/users': {
     param: 'tab',
     root: true,
-    nested: ['isian', 'baju'],
+    nested: ['hse'],
     items: [
-      ['isian', 'Data & Akun HSE'],
-      ['baju', 'Ukuran Baju'],
+      ['hse', 'Akun HSE'],
     ],
   },
   '/inspections': {

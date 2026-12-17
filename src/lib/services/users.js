@@ -18,7 +18,7 @@ const SELECT = {
 
 export const listUsers = () => prisma.user.findMany({ select: SELECT, orderBy: [{ isActive: 'desc' }, { name: 'asc' }] });
 
-function password(value, optional) {
+export function password(value, optional) {
   if (optional && !value) return null;
   ensure(typeof value === 'string' && value.length >= 10 && Buffer.byteLength(value) <= 72, 'Kata sandi minimal 10 karakter.');
   return value;

@@ -37,7 +37,7 @@ model User {
   personnel     Personnel?     @relation(fields: [personnelId], references: [id])
 }
 
-// Isian data & permintaan akun HSE dari formulir umum /data-hse, dicocokkan ke karyawan oleh HO HSE.
+// Tidak dipakai lagi: sisa formulir umum data HSE yang sudah dihapus dari aplikasi.
 model HseAccountRequest {
   id            String     @id @default(cuid())
   name          String // nama, jabatan, dan site menurut pengisi
