@@ -180,7 +180,7 @@ export default function ChatWidget({ user }) {
       ) : (
         <>
           <div className="chat-log" ref={logRef} role="log" aria-live="polite" tabIndex={0}>
-            <p className="chat-note">Pesan dan foto dihapus otomatis tiap Senin. Bahaya dan insiden tetap dilaporkan lewat menunya.</p>
+            <p className="chat-note">Pesan dan foto dihapus otomatis tiap Senin.</p>
             {messages.length === 0 && <p className="chat-note">{chat.version === null ? 'Memuat…' : 'Belum ada pesan minggu ini.'}</p>}
             {messages.map((m) => {
               const mine = m.authorId === userId;
