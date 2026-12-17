@@ -1,12 +1,13 @@
 import * as XLSX from 'xlsx';
 import { prisma } from '../prisma.js';
-import { canSeeSensitive, canSetEmployment, siteFilter, siteScope } from '../access.js';
+import { canSeeSensitive, canSetEmployment, siteFilter, siteScope, siteWhere } from '../access.js';
 import { audit, diff } from '../audit.js';
 import { decrypt, encrypt, lookupHash, maskAccount, maskNik } from '../crypto.js';
 import { daysBetween, iso, today } from '../dates.js';
 import { nextNumber } from '../sequence.js';
 import { usesNrp } from '../domain/nrp.js';
-import { BLOOD_TYPES, BORONGAN_TYPES, CATEGORIES, categoryAllowed, CATEGORY_LABELS, identityMayFollow, nameKey, normalizeCategory, personName, EMPLOYMENT_TYPES, IMPORT_COLUMNS, INACTIVE_STATUSES, MARITAL, WORK_STATUSES, mapImportRow, normalizeImportRow, tenure } from '../domain/personnel.js';
+import { BLOOD_TYPES, BORONGAN_TYPES, CATEGORIES, categoriesFor, categoryAllowed, CATEGORY_LABELS, identityMayFollow, nameKey, normalizeCategory, personName, EMPLOYMENT_TYPES, INACTIVE_STATUSES, MARITAL, WORK_STATUSES, mapImportRow, normalizeImportRow, tenure } from '../domain/personnel.js';
+import { buildPersonnelTemplate } from '../domain/personnel-template.js';
 import { fitness } from '../domain/mcu.js';
 import { getSetting } from '../settings.js';
 import { bankAccount as parseBankAccount, bool, choice, ensure, InputError, nik as parseNik, nip as parseNip, nrp as parseNrp, npwp as parseNpwp, object, optionalChoice, optionalDate, optionalId, text } from '../validation.js';
@@ -349,41 +350,17 @@ export async function revealSensitive(user, id, kind) {
 }
 
 // ─── Import Excel: preview → tinjau → simpan ────────────────────────────────
-const requiredMark = (req) => (req === true ? ' *' : '');
-
-export function importTemplate() {
-  const ws = XLSX.utils.aoa_to_sheet([IMPORT_COLUMNS.map(([, h, req]) => h + requiredMark(req))]);
-  ws['!cols'] = IMPORT_COLUMNS.map(([, h]) => ({ wch: Math.max(16, h.length + 3) }));
-  // Kolom identitas berupa teks agar Excel tidak mengubah 16 digit / menghapus angka 0 di depan.
-  const textCols = new Set(['nik', 'nip', 'nrp', 'npwp', 'bankAccount', 'phoneWa', 'emergencyPhone', 'bpjsKesehatan', 'bpjsKetenagakerjaan']);
-  IMPORT_COLUMNS.forEach(([field], c) => {
-    if (!textCols.has(field)) return;
-    for (let r = 1; r <= 1000; r++) ws[XLSX.utils.encode_cell({ r, c })] = { t: 's', v: '', z: '@' };
-  });
-  ws['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: 1000, c: IMPORT_COLUMNS.length - 1 } });
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Personel');
-  const info = XLSX.utils.aoa_to_sheet([
-    ['Petunjuk'],
-    ['Kolom bertanda * wajib diisi: ' + IMPORT_COLUMNS.filter(([, , r]) => r === true).map(([, h]) => h.replace(/\s*\(.*\)/, '')).join(', ') + '.'],
-    ['Kolom lain boleh dikosongkan (atau diisi "-"), termasuk Nama Bank & No Rekening untuk semua kategori.'],
-    ['Isian rekening yang tidak valid tidak menggagalkan baris: rekening dilewati dan diberi peringatan, lengkapi kemudian lewat Edit personel.'],
-    ['Tanggal boleh YYYY-MM-DD, DD/MM/YYYY, DD-MM-YYYY, atau format tanggal Excel.'],
-    ['Format kolom NIK, NIP, NPWP dan No Rekening sebagai Text agar digit tidak berubah (template ini sudah diatur).'],
-    ['Kategori: Staff / Harian Kantor / Harian Mandor / Borongan (khusus site Tabang, isi juga Jenis Borongan: Baja / Alumunium).'],
-    ['NRP khusus site Tabang. Kosongkan agar dibuat otomatis dari Tanggal Mulai.'],
-    ['Jenis kelamin: L/P (Laki-laki/Perempuan). Status nikah: Menikah / Belum menikah / Cerai.'],
-    ['Status Kepegawaian: PKWT (kontrak) / PKWTT (tetap) — hanya diproses bila import dilakukan oleh HRD / HO HSE. Akhir Kontrak hanya untuk PKWT.'],
-    ['NPWP 15 digit (format lama) atau 16 digit (NIK/NPWP baru); titik dan strip boleh disertakan.'],
-    ['NIP opsional dan bebas format (disimpan apa adanya), tetapi tidak boleh sama dengan NIP personel lain.'],
-    ['Kode Site mengacu Master Site. NIP Mandor = NIP personel mandor (opsional, khusus Harian Mandor).'],
-    ['NIK yang sudah terdaftar tidak akan membuat profil baru.'],
-    ['Khusus site Tabang, HO HSE boleh mengosongkan NIK & Alamat KTP bila NRP diisi; lengkapi kemudian lewat Edit personel.'],
-    ['Status Kerja: kosong = Active. Non Aktif = tersimpan tanpa penempatan aktif.'],
+/** Template berisi pilihan sesuai cakupan site pengguna. `plain` = judul di baris pertama (dibaca ERP Center). */
+export async function importTemplate(user, options) {
+  const [sites, positions] = await Promise.all([
+    prisma.site.findMany({ where: { isActive: true, ...siteWhere(user, 'id') }, select: { code: true, name: true, isHo: true }, orderBy: [{ isHo: 'desc' }, { name: 'asc' }] }),
+    prisma.personnel.findMany({ where: { isFormer: false, ...siteWhere(user, 'currentSiteId') }, select: { position: true }, distinct: ['position'] }),
   ]);
-  info['!cols'] = [{ wch: 120 }];
-  XLSX.utils.book_append_sheet(wb, info, 'Petunjuk');
-  return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+  // Jabatan yang sama dengan huruf besar-kecil berbeda cukup tampil sekali.
+  const unique = new Map(positions.map((p) => p.position?.trim()).filter((p) => p && !/^belum diisi$/i.test(p)).map((p) => [p.toLowerCase(), p]));
+  return buildPersonnelTemplate({
+    sites: sites.map((s) => `${s.code} - ${s.name}`), categories: categoriesFor(sites.map((s) => s.code)), positions: [...unique.values()].sort((a, b) => a.localeCompare(b, 'id')),
+  }, options);
 }
 
 async function validateImport(user, rawRows) {
@@ -392,6 +369,8 @@ async function validateImport(user, rawRows) {
   const siteByCode = Object.fromEntries(sites.map((s) => [s.code.toUpperCase(), s.id]));
   const seen = new Map();
   const results = [];
+  // Nomor baris di Excel bila dikirim; pengirim lain (ERP) berjudul di baris pertama.
+  const rowNo = (i) => (Number.isInteger(rawRows[i]?.__row) ? rawRows[i].__row : i + 2);
   const mapped = rawRows.map((r) => mapImportRow(r && typeof r === 'object' ? r : {}));
   // Mandor dirujuk dengan NIP; kode internal lama (PJM-xxxxxx) tetap diterima untuk file yang sudah ada.
   const ref = (c) => String(c).trim();
@@ -462,20 +441,20 @@ async function validateImport(user, rawRows) {
     let duplicate = null;
     if (parsed) {
       const nik = parsed.sensitive.nik;
-      if (nik && seen.has(nik)) errors.push(`NIK ganda dengan baris ${seen.get(nik) + 2}.`);
+      if (nik && seen.has(nik)) errors.push(`NIK ganda dengan baris ${rowNo(seen.get(nik))}.`);
       if (nik) seen.set(nik, index);
       const dup = nik && await prisma.personnel.findUnique({ where: { nikHash: lookupHash(nik) }, select: { name: true, nip: true } });
       if (dup) duplicate = personLabel(dup);
       const nip = parsed.v.nip;
-      if (nip && seenNip.has(nip)) errors.push(`NIP ganda dengan baris ${seenNip.get(nip) + 2}.`);
+      if (nip && seenNip.has(nip)) errors.push(`NIP ganda dengan baris ${rowNo(seenNip.get(nip))}.`);
       if (nip) seenNip.set(nip, index);
       if (nip && !dup && nipTaken.has(nip)) errors.push(`NIP ${nip} sudah dipakai oleh ${nipTaken.get(nip)}.`);
       const nrp = parsed.v.nrp;
-      if (nrp && seenNrp.has(nrp)) errors.push(`NRP ganda dengan baris ${seenNrp.get(nrp) + 2}.`);
+      if (nrp && seenNrp.has(nrp)) errors.push(`NRP ganda dengan baris ${rowNo(seenNrp.get(nrp))}.`);
       if (nrp) seenNrp.set(nrp, index);
       if (nrp && !dup && nrpTaken.has(nrp)) errors.push(`NRP ${nrp} sudah dipakai oleh ${nrpTaken.get(nrp)}.`);
     }
-    results.push({ row: index + 2, name: body.name ?? '-', nik: body.nik ? maskNik(String(body.nik).slice(-4)) : '-', siteCode: siteCode ?? '-', category: body.category ?? '-', errors, warnings, duplicate, parsed });
+    results.push({ row: rowNo(index), name: body.name ?? '-', nik: body.nik ? maskNik(String(body.nik).slice(-4)) : '-', siteCode: siteCode ?? '-', category: body.category ?? '-', errors, warnings, duplicate, parsed });
   }
   return results;
 }

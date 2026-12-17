@@ -1,3 +1,5 @@
+import { usesNrp } from './nrp.js';
+
 // Kode MANPOWER dipertahankan (dipakai data lama & API integrasi ERP Center); tampil sebagai "Harian Mandor".
 export const CATEGORIES = ['STAFF', 'HARIAN_KANTOR', 'MANPOWER', 'BORONGAN'];
 export const CATEGORY_LABELS = { STAFF: 'Staff', HARIAN_KANTOR: 'Harian Kantor', MANPOWER: 'Harian Mandor', BORONGAN: 'Borongan' };
@@ -49,35 +51,37 @@ export function tenure(start, end = new Date()) {
   return { years, months: rest, totalMonths: months, days, label: parts.length ? parts.join(' ') : `${days} hari` };
 }
 
-// Kolom template import Excel standar: [field, header, wajib, alias header lain].
+// Kolom yang dikenali import Excel: [field, header, wajib, alias header lain]. Susunan template ada di personnel-template.js.
 // Header dicocokkan tanpa memperhatikan huruf besar/kecil, spasi, tanda baca, dan teks dalam kurung.
 // wajib: true = wajib diisi. Kolom rekening selalu opsional pada import (boleh dilengkapi kemudian).
 export const IMPORT_COLUMNS = [
   ['nik', 'NIK', true, ['No KTP', 'Nomor KTP', 'NIK KTP']],
+  // Satu kolom untuk nomor pegawai; NIP dan NRP terpisah tetap dibaca dari file lama.
+  ['employeeNo', 'NIP / NRP', false, ['NRP / NIP']],
   ['nip', 'NIP', false, ['Nomor Induk Pegawai', 'No Induk Pegawai', 'NIP Karyawan', 'No Pegawai']],
-  ['nrp', 'NRP (khusus Tabang)', false, ['Nomor Registrasi Personel']],
+  ['nrp', 'NRP', false, ['Nomor Registrasi Personel']],
   ['name', 'Nama', true, ['Nama Lengkap', 'Nama Karyawan', 'Nama Personel']],
   ['birthPlace', 'Tempat Lahir'],
-  ['birthDate', 'Tanggal Lahir (YYYY-MM-DD)', false, ['Tgl Lahir']],
-  ['gender', 'Jenis Kelamin (L/P)', false, ['JK', 'Gender', 'L/P']],
-  ['maritalStatus', 'Status Nikah (MENIKAH/BELUM_MENIKAH/CERAI)', false, ['Status Pernikahan', 'Status Perkawinan', 'Status Kawin']],
+  ['birthDate', 'Tanggal Lahir', false, ['Tgl Lahir']],
+  ['gender', 'Jenis Kelamin', false, ['JK', 'Gender', 'L/P']],
+  ['maritalStatus', 'Status Nikah', false, ['Status Pernikahan', 'Status Perkawinan', 'Status Kawin']],
   ['education', 'Pendidikan', false, ['Pendidikan Terakhir']],
   ['major', 'Jurusan'],
   ['phoneWa', 'No WA', false, ['No HP', 'No Telepon', 'No Telp', 'Nomor WA', 'WhatsApp', 'No WhatsApp']],
-  ['emergencyName', 'Kontak Darurat', false, ['Nama Kontak Darurat']],
+  ['emergencyName', 'Nama Kontak Darurat', false, ['Kontak Darurat']],
   ['emergencyPhone', 'No Kontak Darurat', false, ['No HP Kontak Darurat', 'Telepon Kontak Darurat']],
   ['emergencyRelation', 'Hubungan Kontak Darurat', false, ['Hubungan']],
   ['ktpAddress', 'Alamat KTP', true, ['Alamat', 'Alamat Sesuai KTP']],
   ['domicileAddress', 'Alamat Domisili', false, ['Domisili']],
   ['originRegion', 'Asal Daerah'],
-  ['category', 'Kategori (Staff/Harian Kantor/Harian Mandor/Borongan)', true],
-  ['boronganType', 'Jenis Borongan (Baja/Alumunium)'],
+  ['category', 'Kategori', true],
+  ['boronganType', 'Jenis Borongan'],
   ['position', 'Jabatan', true, ['Posisi']],
-  ['siteCode', 'Kode Site', true, ['Site']],
-  ['workStatus', 'Status Kerja (Active/Non Aktif)'],
-  ['startDate', 'Tanggal Mulai (YYYY-MM-DD)', false, ['Tanggal Masuk', 'Tgl Masuk', 'Tanggal Bergabung', 'TMT', 'Tgl Mulai']],
-  ['employmentType', 'Status Kepegawaian (PKWT/PKWTT)', false, ['Status Karyawan', 'Status Kontrak', 'PKWT/PKWTT']],
-  ['contractEndDate', 'Akhir Kontrak PKWT (YYYY-MM-DD)', false, ['Akhir Kontrak', 'Tanggal Akhir Kontrak', 'Tgl Akhir Kontrak']],
+  ['siteCode', 'Site', true, ['Kode Site']],
+  ['workStatus', 'Status Kerja'],
+  ['startDate', 'Tanggal Mulai', false, ['Tanggal Masuk', 'Tgl Masuk', 'Tanggal Bergabung', 'TMT', 'Tgl Mulai']],
+  ['employmentType', 'Status Kepegawaian', false, ['Status Karyawan', 'Status Kontrak', 'PKWT/PKWTT']],
+  ['contractEndDate', 'Akhir Kontrak PKWT', false, ['Akhir Kontrak', 'Tanggal Akhir Kontrak', 'Tgl Akhir Kontrak']],
   ['npwp', 'NPWP', false, ['No NPWP', 'Nomor NPWP']],
   ['bpjsKesehatan', 'BPJS Kesehatan'],
   ['bpjsKetenagakerjaan', 'BPJS Ketenagakerjaan', false, ['BPJS TK']],
@@ -91,6 +95,25 @@ export const IMPORT_COLUMNS = [
 ];
 
 const norm = (s) => String(s ?? '').toLowerCase().replace(/\(.*?\)/g, '').replace(/[^a-z0-9]/g, '');
+
+export function importHeader(field) {
+  const [, header, required = false] = IMPORT_COLUMNS.find(([f]) => f === field);
+  return { header, required };
+}
+
+const KNOWN_HEADERS = new Set(IMPORT_COLUMNS.flatMap(([field, header, , aliases = []]) => [field, header, ...aliases].map(norm)));
+
+/**
+ * Isi sheet (baris × kolom) menjadi baris data. Judul kolom dicari di 15 baris pertama karena template memuat
+ * baris bagian & petunjuk di atasnya; file lama berjudul di baris pertama. `__row` = nomor baris di Excel.
+ */
+export function readImportGrid(grid) {
+  const score = (row) => (row ?? []).filter((h) => KNOWN_HEADERS.has(norm(h))).length;
+  const top = grid.slice(0, 15).reduce((best, row, i) => (score(row) > score(grid[best]) ? i : best), 0);
+  const headers = (grid[top] ?? []).map((h) => String(h ?? '').replace(/\s*\*\s*$/, '').trim());
+  return grid.slice(top + 1).map((cells, i) => ({ ...Object.fromEntries(headers.map((h, c) => [h, cells[c] ?? '']).filter(([h]) => h)), __row: top + i + 2 }))
+    .filter(({ __row, ...r }) => __row && Object.values(r).some((v) => String(v).trim() !== ''));
+}
 
 /** Petakan baris Excel (object header→nilai) ke field internal. Angka dipertahankan sebagai number. */
 export function mapImportRow(raw) {
@@ -169,6 +192,13 @@ export function normalizeImportRow(row) {
       (k === 'bankAccount' ? warnings : errors).push(`${label} tersimpan sebagai angka di Excel sehingga digit terakhir berubah${k === 'bankAccount' ? ' — rekening tidak diimpor' : ''}. Format kolom ${label} sebagai Text lalu ketik ulang.`);
       delete body[k];
     }
+  }
+  // Dropdown menampilkan "KTM - Kotim"; yang dipakai kodenya.
+  if (body.siteCode) body.siteCode = body.siteCode.split(/\s+[-–]\s+/)[0];
+  if (body.employeeNo) {
+    const field = usesNrp(body.siteCode?.toUpperCase()) && /^[12]\d{8}$/.test(body.employeeNo) ? 'nrp' : 'nip';
+    body[field] ??= body.employeeNo;
+    delete body.employeeNo;
   }
   if (body.nik) body.nik = body.nik.replace(/\s/g, '');
   for (const k of ['birthDate', 'startDate', 'contractEndDate']) if (body[k]) body[k] = normalizeDate(row[k]);

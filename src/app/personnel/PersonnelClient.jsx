@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { UserPlus, Upload, Download, FileSpreadsheet } from 'lucide-react';
 import { Badge, DataTable, FilterBar, Modal, Pager, useSubmit } from '@/components/ui';
-import { categoriesFor, EMPLOYMENT_TYPES, INACTIVE_STATUSES, WORK_STATUSES } from '@/lib/domain/personnel';
+import { categoriesFor, EMPLOYMENT_TYPES, INACTIVE_STATUSES, readImportGrid, WORK_STATUSES } from '@/lib/domain/personnel';
 import { formatDate } from '@/lib/dates';
 import { labelOf } from '@/lib/labels';
 import HrdImport from './HrdImport';
@@ -81,10 +81,8 @@ function ImportPanel({ onDone }) {
     const wb = XLSX.read(await file.arrayBuffer());
     const sheet = wb.Sheets[wb.SheetNames[0]];
     // Nilai mentah: tanggal Excel tetap berupa nomor seri (dikonversi di server tanpa geser zona waktu),
-    // angka tidak diformat ulang. Tanda * pada header wajib dihilangkan agar cocok dengan template.
-    const raw = XLSX.utils.sheet_to_json(sheet, { defval: '', raw: true })
-      .map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k.replace(/\s*\*\s*$/, ''), v])))
-      .filter((r) => Object.values(r).some((v) => String(v).trim() !== ''));
+    // angka tidak diformat ulang.
+    const raw = readImportGrid(XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: true, blankrows: true, range: 0 }));
     setFileName(file.name);
     setRows(raw);
     const r = await submit('/api/personnel/import', { body: { mode: 'preview', rows: raw }, refresh: false });
