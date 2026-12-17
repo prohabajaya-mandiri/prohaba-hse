@@ -24,6 +24,7 @@ model User {
   isActive       Boolean   @default(true)
   sessionVersion Int       @default(0)
   lastLoginAt    DateTime?
+  lastSeenAt     DateTime? // terakhir membuka aplikasi (Chat HSE)
   avatarFileId   String? // FileObject foto profil (entityType AVATAR)
   themeColor     String? // warna tema pilihan pengguna (domain/profile.js)
   personnelId    String?   @unique // data karyawan pemilik akun (akun HSE site)
@@ -35,6 +36,17 @@ model User {
   notifications Notification[]
   auditLogs     AuditLog[]
   personnel     Personnel?     @relation(fields: [personnelId], references: [id])
+}
+
+// Chat HSE: satu grup, dihapus tiap Senin. Foto di FileObject (entityType CHAT).
+model ChatMessage {
+  id         String   @id @default(cuid())
+  authorId   String
+  authorName String
+  body       String
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
 }
 
 // Tidak dipakai lagi: sisa formulir umum data HSE yang sudah dihapus dari aplikasi.

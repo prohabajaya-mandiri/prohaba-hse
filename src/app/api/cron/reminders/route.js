@@ -1,5 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import { runReminders } from '@/lib/services/reminders';
+import { purgeChat } from '@/lib/services/chat';
 import { errorResponse } from '@/lib/http';
 
 // Dipanggil Vercel Cron dengan header Authorization: Bearer CRON_SECRET (bukan sesi pengguna).
@@ -11,7 +12,9 @@ export async function GET(request) {
     return Response.json({ error: 'Unauthorized' }, { status: 401 });
   }
   try {
-    return Response.json(await runReminders());
+    // Gagal membersihkan chat tidak boleh menghentikan pengingat.
+    const chatPurged = await purgeChat().catch((e) => { console.error('Chat purge failed', e.message); return null; });
+    return Response.json({ ...(await runReminders()), chatPurged });
   } catch (error) {
     return errorResponse(error);
   }

@@ -35,7 +35,7 @@ test('tampilkan semua menu hanya berlaku untuk HO HSE yang memilihnya', () => {
 test('susunan menu: 12 menu, setiap halaman tepat di satu menu', () => {
   assert.equal(NAV_ITEMS.length, 12);
   const pages = NAV_ITEMS.flatMap((g) => g.items.map((i) => moduleOf(i.href)));
-  assert.deepEqual([...pages].sort(), Object.keys(MODULES).filter((k) => !['account', 'support', 'files'].includes(k)).sort());
+  assert.deepEqual([...pages].sort(), Object.keys(MODULES).filter((k) => !['account', 'support', 'chat', 'files'].includes(k)).sort());
 });
 
 test('tautan menu mengikuti peran, sub-menu, dan menu yang dimatikan', () => {

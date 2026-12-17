@@ -5,9 +5,10 @@ import { usePathname } from 'next/navigation';
 import Sidebar from './Sidebar';
 import Header from './Header';
 import SupportWidget from './SupportWidget';
+import ChatWidget from './ChatWidget';
 import DemoGate from './DemoGate';
 import { NAV_ITEMS } from './nav-items';
-import { moduleOf } from '@/lib/access';
+import { canAccess, moduleOf } from '@/lib/access';
 import { applyAccent } from '@/lib/accent';
 
 export default function AppLayout({ children, title, subtitle, user }) {
@@ -51,6 +52,7 @@ export default function AppLayout({ children, title, subtitle, user }) {
         </footer>
       </div>
       <SupportWidget open={supportOpen} setOpen={setSupportOpen} />
+      {canAccess(user?.role, '/api/chat') && <ChatWidget user={user} />}
     </div>
   );
 }

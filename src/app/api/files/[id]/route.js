@@ -1,6 +1,6 @@
 import { api, params } from '@/lib/http';
 import { prisma } from '@/lib/prisma';
-import { canSeeSensitive } from '@/lib/access';
+import { canAccess, canSeeSensitive } from '@/lib/access';
 import { fileResponse, loadFile } from '@/lib/files';
 import { deleteObject } from '@/lib/storage';
 import { audit } from '@/lib/audit';
@@ -15,7 +15,7 @@ import { canReadFitFile } from '@/lib/services/fit-to-work';
 import { canReadSupportFile } from '@/lib/services/support';
 
 // Bukti lapangan (hazard, inspeksi, tindakan korektif, P5M, tes alkohol) adalah catatan K3: tidak dapat dihapus.
-const LOCKED = ['AVATAR', 'SUPPORT', 'DOCUMENT', 'CSMS_EVIDENCE', 'CSMS_FINDING', 'WORK_PERMIT', 'CAPA', 'HAZARD', 'INSPECTION', 'FIT_SESSION', 'ALCOHOL_TEST'];
+const LOCKED = ['AVATAR', 'SUPPORT', 'CHAT', 'DOCUMENT', 'CSMS_EVIDENCE', 'CSMS_FINDING', 'WORK_PERMIT', 'CAPA', 'HAZARD', 'INSPECTION', 'FIT_SESSION', 'ALCOHOL_TEST'];
 
 // Selain sensitivitas & site, file mengikuti hak akses entitas asalnya (dokumen terbatas, bukti CSMS).
 async function entityAllows(user, row) {
@@ -29,6 +29,7 @@ async function entityAllows(user, row) {
   if (row.entityType === 'CAPA') return canReadCapaFile(user, row);
   if (row.entityType === 'HAZARD' || row.entityType === 'INSPECTION') return canReadFieldFile(user, row);
   if (row.entityType === 'FIT_SESSION' || row.entityType === 'ALCOHOL_TEST') return canReadFitFile(user, row);
+  if (row.entityType === 'CHAT') return canAccess(user.role, '/api/chat');
   if (row.entityType === 'SUPPORT') return canReadSupportFile(user, row);
   return true;
 }

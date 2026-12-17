@@ -20,6 +20,8 @@ export const MODULES = {
   help: { read: ['HO_HSE'] },
   support: { read: ALL, write: ALL },
   approvals: { read: ALL, write: ALL },
+  // Chat HSE: satu grup untuk HO HSE, HSE Site, dan HRD.
+  chat: { read: ['HO_HSE', 'HSE_SITE', 'HRD'], write: ['HO_HSE', 'HSE_SITE', 'HRD'] },
   files: { read: ALL, write: ['HO_HSE', 'HSE_SITE', 'HRD'] },
   // HSE Site melengkapi data site sendiri (cakupan dicek di service); kode, status & hapus site tetap HO HSE.
   sites: { read: ALL, write: ['HO_HSE', 'HSE_SITE'] },
@@ -62,7 +64,7 @@ export function moduleOf(pathname) {
 }
 
 // Menu inti & administrasi tidak dapat dinonaktifkan; Monitoring HRD bukan kewenangan HO HSE.
-const FIXED_MENUS = ['dashboard', 'account', 'notifications', 'approvals', 'help', 'support', 'files', 'hrd', 'users', 'menus', 'settings', 'audit-log'];
+const FIXED_MENUS = ['dashboard', 'account', 'notifications', 'approvals', 'help', 'support', 'chat', 'files', 'hrd', 'users', 'menus', 'settings', 'audit-log'];
 export const canToggleMenu = (key) => Object.hasOwn(MODULES, key) && !FIXED_MENUS.includes(key);
 
 /**
