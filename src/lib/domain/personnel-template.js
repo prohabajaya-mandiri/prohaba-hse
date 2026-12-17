@@ -5,8 +5,8 @@ import { columnName, writeStyledWorkbook } from '../xlsx-styled.js';
 
 const ROWS = 1000;
 const RED = 'B42318';
-const LINE = 'D5DAE1';
-const DATE = 'dd mmm yyyy';
+export const LINE = 'D5DAE1';
+export const DATE = 'dd mmm yyyy';
 const OTHER = 'Pilih dari daftar atau ketik sendiri';
 const RELATIONS = ['Suami', 'Istri', 'Ayah', 'Ibu', 'Anak', 'Kakak', 'Adik', 'Paman', 'Bibi'];
 const BANKS = ['BRI', 'BNI', 'Mandiri', 'BCA', 'BSI', 'BTN', 'CIMB Niaga', 'Danamon', 'Permata', 'Bank Aceh', 'Bankaltimtara', 'Bank Kalsel', 'Bank Kalteng', 'Bank Sumsel Babel', 'Bank Sulteng'];
@@ -14,7 +14,7 @@ const SHIRTS = ['S', 'M', 'L', 'XL', 'XXL', '3XL', '4XL', '5XL'];
 const SHOES = Array.from({ length: 12 }, (_, i) => String(36 + i));
 
 // [field, lebar, petunjuk, contoh, jenis]. Jenis: text | date | nik | { list, open } (open = boleh mengetik sendiri).
-const SECTIONS = (choices) => [
+export const SECTIONS = (choices) => [
   ['Data wajib', RED, 'FDECEA', [
     ['name', 30, 'Sesuai KTP', 'BUDI CONTOH', 'text'],
     ['nik', 22, '16 angka', '6402011203900001', 'nik'],
@@ -65,6 +65,31 @@ const SECTIONS = (choices) => [
   ]],
 ];
 
+/** Validasi sel (dropdown, tanggal, NIK) untuk baris first–last; pilihannya dibaca dari sheet Pilihan. */
+export function cellValidations(columns, first, last) {
+  const lists = columns.filter((c) => c.kind.list?.length);
+  return columns.flatMap((c, i) => {
+    const range = `${columnName(i)}${first}:${columnName(i)}${last}`;
+    const title = c.header.slice(0, 32);
+    if (c.kind.list?.length) {
+      const col = columnName(lists.indexOf(c));
+      return [{ range, type: 'list', f1: `Pilihan!$${col}$2:$${col}$${c.kind.list.length + 1}`, strict: c.kind.open ? null : true, title, message: c.kind.open ? OTHER + '.' : 'Pilih salah satu dari daftar.' }];
+    }
+    if (c.kind === 'date') return [{ range, type: 'date', operator: 'between', f1: 14611, f2: 73050, strict: false, title, message: 'Isi tanggal, contoh 12/03/1990.' }];
+    if (c.kind === 'nik') return [{ range, type: 'textLength', operator: 'equal', f1: 16, strict: true, title, message: 'NIK harus 16 angka.' }];
+    return [];
+  });
+}
+
+/** Sheet tersembunyi berisi pilihan dropdown. */
+export function choiceSheet(columns) {
+  const lists = columns.filter((c) => c.kind.list?.length);
+  return {
+    name: 'Pilihan', hidden: true, columns: lists.map(() => 24),
+    rows: [{ cells: lists.map((c) => ({ value: c.header, style: { bold: true } })) }, ...Array.from({ length: Math.max(...lists.map((c) => c.kind.list.length)) }, (_, r) => ({ cells: lists.map((c) => (c.kind.list[r] ? { value: c.kind.list[r], style: { format: '@' } } : null)) }))],
+  };
+}
+
 function guideSheet(columns) {
   const steps = [
     'Isi data di sheet Personel mulai dari baris di bawah judul kolom. Satu baris untuk satu orang.',
@@ -111,18 +136,7 @@ export function buildPersonnelTemplate(choices, { plain = false } = {}) {
   const first = top.length + 1;
   const last = top.length + ROWS;
   const empty = { height: 20, cells: columns.map((c) => ({ style: { border: LINE, format: c.kind === 'date' ? DATE : '@', ...(c.required ? { fill: 'FFF8F7' } : {}) } })) };
-  const lists = columns.filter((c) => c.kind.list?.length);
-  const at = (i) => `${columnName(i)}${first}:${columnName(i)}${last}`;
-  const validations = columns.flatMap((c, i) => {
-    const title = c.header.slice(0, 32);
-    if (c.kind.list?.length) {
-      const col = columnName(lists.indexOf(c));
-      return [{ range: at(i), type: 'list', f1: `Pilihan!$${col}$2:$${col}$${c.kind.list.length + 1}`, strict: c.kind.open ? null : true, title, message: c.kind.open ? OTHER + '.' : 'Pilih salah satu dari daftar.' }];
-    }
-    if (c.kind === 'date') return [{ range: at(i), type: 'date', operator: 'between', f1: 14611, f2: 73050, strict: false, title, message: 'Isi tanggal, contoh 12/03/1990.' }];
-    if (c.kind === 'nik') return [{ range: at(i), type: 'textLength', operator: 'equal', f1: 16, strict: true, title, message: 'NIK harus 16 angka.' }];
-    return [];
-  });
+  const validations = cellValidations(columns, first, last);
   const end = columnName(columns.length - 1);
   const required = columns.map((c, i) => (c.required ? i : -1)).filter((i) => i >= 0);
   return writeStyledWorkbook([
@@ -132,9 +146,6 @@ export function buildPersonnelTemplate(choices, { plain = false } = {}) {
       highlights: [{ range: `${columnName(required[0])}${first}:${columnName(required.at(-1))}${last}`, fill: 'F9C6C0', formula: `AND(COUNTA($A${first}:$${end}${first})>0,LEN(A${first})=0)` }],
     },
     guideSheet(columns),
-    {
-      name: 'Pilihan', hidden: true, columns: lists.map(() => 24),
-      rows: [{ cells: lists.map((c) => ({ value: c.header, style: { bold: true } })) }, ...Array.from({ length: Math.max(...lists.map((c) => c.kind.list.length)) }, (_, r) => ({ cells: lists.map((c) => (c.kind.list[r] ? { value: c.kind.list[r], style: { format: '@' } } : null)) }))],
-    },
+    choiceSheet(columns),
   ]);
 }

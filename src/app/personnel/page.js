@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import AppLayout from '@/components/AppLayout';
-import { canSetEmployment, canWrite } from '@/lib/access';
+import { canSeeSensitive, canSetEmployment, canSyncPersonnel, canWrite } from '@/lib/access';
 import { VIEWS } from '@/lib/domain/workforce';
 import { query, requirePage, scopedSites } from '@/lib/page';
 import { listCrews } from '@/lib/services/crews';
@@ -51,10 +51,13 @@ export default async function PersonnelPage({ searchParams }) {
     );
   }
   const data = await listPersonnel(user, { ...q, siteId: site?.id, noCandidates: view !== 'ARSIP' }, q);
+  const sync = canSyncPersonnel(user) && view !== 'ARSIP'
+    ? { counts: Object.fromEntries(await Promise.all(['STAFF', 'MANPOWER'].map(async (kind) => [kind, await countBySite(user, kind)]))), canBank: canSeeSensitive(user, 'BANK') }
+    : null;
   return (
     <AppLayout title={title} subtitle={`${place} · ${data.total} orang`} user={user}>
       {top}
-      <PersonnelClient key={`${view}-${site?.id ?? ''}`} view={view} siteId={site?.id ?? ''} sites={sites} rows={data.rows} total={data.total} page={q.page} canEdit={canEdit} canEmployment={canSetEmployment(user)} identityLater={user.role === 'HO_HSE'} canHrd={user.role === 'HO_HSE'} />
+      <PersonnelClient key={`${view}-${site?.id ?? ''}`} view={view} siteId={site?.id ?? ''} sites={sites} rows={data.rows} total={data.total} page={q.page} canEdit={canEdit} canEmployment={canSetEmployment(user)} identityLater={user.role === 'HO_HSE'} canHrd={user.role === 'HO_HSE'} sync={sync} />
     </AppLayout>
   );
 }

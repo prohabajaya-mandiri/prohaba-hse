@@ -184,14 +184,14 @@ async function saveKtp(tx, user, person, file) {
   await tx.personnel.update({ where: { id: person.id }, data: { ktpFileId: row.id } });
 }
 
-export async function updatePersonnel(user, id, body, ktpFile) {
-  const existing = await scopedPersonnel(user, id);
+export async function updatePersonnel(user, id, body, ktpFile, db = null) {
+  const existing = await scopedPersonnel(user, id, db ?? undefined);
   // Field sensitif kosong pada form edit berarti tidak diubah.
   for (const k of ['nik', 'ktpAddress', 'npwp', 'bankAccount', 'medicalHistory']) if (body[k] === '') delete body[k];
   delete body.siteId; // site berubah hanya melalui mutasi
 
   const { v, sensitive } = parsePersonnel(body, existing, { user });
-  return prisma.$transaction(async (tx) => {
+  const run = async (tx) => {
     if (sensitive.nik) await checkDuplicate(tx, sensitive.nik, id);
     await checkNip(tx, v.nip, id);
     await checkNrp(tx, v.nrp, id);
@@ -204,7 +204,8 @@ export async function updatePersonnel(user, id, body, ktpFile) {
     const d = diff(existing, { ...v, ...enc });
     if (d.changed || ktpFile) await audit(tx, user, { action: 'UPDATE', module: 'personnel', recordId: id, siteId: existing.currentSiteId, ...d, note: ktpFile ? 'File KTP diperbarui' : null });
     return { id };
-  }, { timeout: 20000 });
+  };
+  return db ? run(db) : prisma.$transaction(run, { timeout: 20000 });
 }
 
 export async function setWorkStatus(user, id, body, db = null) {

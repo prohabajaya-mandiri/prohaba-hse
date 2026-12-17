@@ -2,21 +2,25 @@
 
 import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { UserPlus, Upload, Download, FileSpreadsheet } from 'lucide-react';
+import { UserPlus, Upload, Download, FileSpreadsheet, RefreshCw } from 'lucide-react';
 import { Badge, DataTable, FilterBar, Modal, Pager, useSubmit } from '@/components/ui';
 import { useDialog } from '@/components/DialogProvider';
 import { categoriesFor, EMPLOYMENT_TYPES, INACTIVE_STATUSES, readImportGrid, WORK_STATUSES } from '@/lib/domain/personnel';
 import { formatDate } from '@/lib/dates';
 import { labelOf } from '@/lib/labels';
+import ExportPanel from './ExportPanel';
 import HrdImport from './HrdImport';
 import PersonnelForm, { EMPTY_PERSONNEL } from './PersonnelForm';
+import SyncPanel from './SyncPanel';
 
-export default function PersonnelClient({ view, siteId, sites, rows, total, page, canEdit, canEmployment, identityLater, canHrd }) {
+export default function PersonnelClient({ view, siteId, sites, rows, total, page, canEdit, canEmployment, identityLater, canHrd, sync }) {
   const router = useRouter();
   const params = useSearchParams();
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
   const [hrd, setHrd] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const archived = view === 'ARSIP';
   const kinds = categoriesFor(siteId ? sites.filter((s) => s.id === siteId).map((s) => s.code) : sites.map((s) => s.code)).filter((c) => view !== 'MANPOWER' || c !== 'STAFF');
 
@@ -31,7 +35,10 @@ export default function PersonnelClient({ view, siteId, sites, rows, total, page
         { name: 'nik', label: 'NIK', type: 'select', options: [['NONE', 'Belum diisi']] },
         ...(view === 'SEMUA' ? [{ name: 'former', label: 'Data', type: 'select', allLabel: 'Personel aktif', options: [['1', 'Mantan & non aktif'], ['all', 'Semua']] }] : []),
       ]}>
-        <a className="btn btn-outline" href={'/api/personnel/export?' + params.toString()}><Download size={16} /> Export</a>
+        {sync && !archived
+          ? <button type="button" className="btn btn-outline" onClick={() => setExporting(true)}><Download size={16} /> Export</button>
+          : <a className="btn btn-outline" href={'/api/personnel/export?' + params.toString()}><Download size={16} /> Export</a>}
+        {sync && !archived && <button type="button" className="btn btn-outline" onClick={() => setSyncing(true)}><RefreshCw size={16} /> Sinkron Excel</button>}
         {canHrd && !archived && <button type="button" className="btn btn-outline" onClick={() => setHrd(true)}><FileSpreadsheet size={16} /> Import data HRD</button>}
         {canEdit && !archived && <button className="btn btn-outline" onClick={() => setImporting(true)}><Upload size={16} /> Import Excel</button>}
         {canEdit && !archived && <button className="btn btn-primary" onClick={() => setAdding(true)}><UserPlus size={16} /> Tambah</button>}
@@ -63,6 +70,12 @@ export default function PersonnelClient({ view, siteId, sites, rows, total, page
       </Modal>
       <Modal open={importing} onClose={() => setImporting(false)} title="Import personel dari Excel" subtitle="File divalidasi dan ditinjau sebelum disimpan." size="modal-xl">
         {importing && <ImportPanel onDone={() => setImporting(false)} />}
+      </Modal>
+      <Modal open={exporting} onClose={() => setExporting(false)} title="Export data karyawan" subtitle="Centang yang dibutuhkan, boleh lebih dari satu." size="modal-lg">
+        {exporting && <ExportPanel sites={sites.filter((s) => s.isActive)} siteId={siteId} view={view} counts={sync.counts} canBank={sync.canBank} onDone={() => setExporting(false)} />}
+      </Modal>
+      <Modal open={syncing} onClose={() => setSyncing(false)} title="Sinkron dari Excel" subtitle="Hanya yang Anda centang yang disimpan." size="modal-xl">
+        {syncing && <SyncPanel onDone={() => setSyncing(false)} />}
       </Modal>
       <Modal open={hrd} onClose={() => setHrd(false)} title="Import data HRD" subtitle="Cocokkan daftar staff semua site dengan file dari admin HRD. Tidak ada yang tersimpan sebelum Anda setujui." size="modal-xl">
         {hrd && <HrdImport onDone={() => setHrd(false)} />}

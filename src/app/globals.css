@@ -1579,6 +1579,25 @@ th { letter-spacing: 0.04em; }
 .ktp-adjust-zoom { position: absolute; left: 0; right: 0; bottom: 112px; height: 56px; z-index: 2; display: flex; align-items: center; gap: 12px; padding: 0 24px; background: rgba(0, 0, 0, 0.75); font-size: 13px; }
 .ktp-adjust-zoom input { flex: 1; accent-color: #4ade80; }
 
+/* ─── Pilihan berceklist (jendela Export) ───────────────────────────────── */
+.pick { min-width: 0; margin: 0; padding: 0; border: 0; }
+.pick legend { margin-bottom: 8px; padding: 0; font-size: 14px; font-weight: 600; color: var(--gray-800); }
+.pick-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.pick-tile { display: flex; align-items: flex-start; gap: 12px; padding: 13px 14px; border: 1.5px solid var(--gray-300); border-radius: var(--radius-lg); background: var(--white); cursor: pointer; }
+.pick-tile strong, .pick-tile small { display: block; }
+.pick-tile strong { font-weight: 600; color: var(--gray-900); }
+.pick-tile small { font-size: 13px; line-height: 1.35; color: var(--gray-600); }
+@media (max-width: 600px) { .pick-two.fields { grid-template-columns: minmax(0, 1fr); } }
+.pick-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.pick-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 13px; border: 1px solid var(--gray-300); border-radius: var(--radius-md); background: var(--white); font-size: 14px; color: var(--gray-700); cursor: pointer; }
+.pick-tile.on, .pick-chip.on { border-color: var(--brand-600); background: var(--brand-50); }
+.pick-tile input, .pick-chip input, .sync-change input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--brand-600); }
+.pick-chip input { margin: 0; }
+.pick-tile:focus-within, .pick-chip:focus-within { box-shadow: var(--focus-ring); }
+.sync-change { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
+.sync-change svg { display: inline; vertical-align: -2px; }
+.sync-note { display: block; font-size: 13px; }
+
 /* Kop cetak (PDF via browser) — hanya tampil saat dicetak. */
 .print-only { display: none; }
 @media print { .print-only { display: block; } }

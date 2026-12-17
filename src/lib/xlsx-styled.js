@@ -53,6 +53,7 @@ function sheetXml(sheet, styles) {
   const row = ({ height, cells }, r) => `<row r="${r + 1}"${height ? ` ht="${height}" customHeight="1"` : ''}>${cells.map((c, i) => {
     if (!c) return '';
     const ref = `r="${columnName(i)}${r + 1}" s="${styles.id(c.style)}"`;
+    if (typeof c.value === 'number') return `<c ${ref}><v>${c.value}</v></c>`;
     return c.value ? `<c ${ref} t="inlineStr"><is><t xml:space="preserve">${esc(c.value)}</t></is></c>` : `<c ${ref}/>`;
   }).join('')}</row>`;
   const { x = 0, y = 0 } = sheet.freeze ?? {};
@@ -60,12 +61,12 @@ function sheetXml(sheet, styles) {
   const rules = sheet.highlights ?? [];
   const validations = sheet.validations ?? [];
   return `${HEAD}<worksheet xmlns="${NS}/spreadsheetml/2006/main"><sheetViews><sheetView${sheet.gridLines === false ? ' showGridLines="0"' : ''} workbookViewId="0">${pane}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="18"/>`
-    + `<cols>${sheet.columns.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${sheet.rows.map(row).join('')}</sheetData>`
+    + `<cols>${sheet.columns.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${sheet.rows.map(row).join('')}</sheetData>${sheet.filter ? `<autoFilter ref="${sheet.filter}"/>` : ''}`
     + rules.map((h, i) => `<conditionalFormatting sqref="${h.range}"><cfRule type="expression" dxfId="${styles.highlight(h.fill)}" priority="${i + 1}"><formula>${esc(h.formula)}</formula></cfRule></conditionalFormatting>`).join('')
     + (validations.length ? `<dataValidations count="${validations.length}">${validations.map(validationXml).join('')}</dataValidations>` : '') + '</worksheet>';
 }
 
-/** sheets: [{ name, hidden, gridLines, columns: [lebar], rows: [{ height, cells: [{ value, style }] }], freeze, validations, highlights }] */
+/** sheets: [{ name, hidden, gridLines, columns: [lebar], rows: [{ height, cells: [{ value, style }] }], freeze, filter, validations, highlights }]. Nilai angka ditulis sebagai angka. */
 export function writeStyledWorkbook(sheets) {
   const styles = styleSheet();
   const parts = sheets.map((s) => sheetXml(s, styles));
