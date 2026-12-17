@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { UserPlus, Upload, Download, FileSpreadsheet } from 'lucide-react';
 import { Badge, DataTable, FilterBar, Modal, Pager, useSubmit } from '@/components/ui';
+import { useDialog } from '@/components/DialogProvider';
 import { categoriesFor, EMPLOYMENT_TYPES, INACTIVE_STATUSES, readImportGrid, WORK_STATUSES } from '@/lib/domain/personnel';
 import { formatDate } from '@/lib/dates';
 import { labelOf } from '@/lib/labels';
@@ -71,6 +72,7 @@ export default function PersonnelClient({ view, siteId, sites, rows, total, page
 }
 
 function ImportPanel({ onDone }) {
+  const { showAlert } = useDialog();
   const { submit, busy } = useSubmit();
   const [rows, setRows] = useState(null);
   const [preview, setPreview] = useState(null);
@@ -92,8 +94,8 @@ function ImportPanel({ onDone }) {
   const commit = async () => {
     const r = await submit('/api/personnel/import', { body: { mode: 'commit', rows }, success: null });
     if (r) {
-      alert(`${r.created} personel tersimpan, ${r.skipped} baris dilewati.`);
       onDone();
+      showAlert(`${r.created} karyawan tersimpan${r.skipped ? `, ${r.skipped} baris dilewati` : ''}.`, 'Import selesai');
     }
   };
 
@@ -103,7 +105,7 @@ function ImportPanel({ onDone }) {
         <a className="btn btn-outline btn-sm" href="/api/personnel/template"><FileSpreadsheet size={15} /> Unduh template standar</a>
         <label className="btn btn-primary btn-sm" style={{ cursor: 'pointer' }}>
           <Upload size={15} /> Pilih file .xlsx
-          <input type="file" hidden accept=".xlsx,.xls" onChange={(e) => e.target.files[0] && readFile(e.target.files[0])} />
+          <input type="file" hidden accept=".xlsx,.xls" onChange={(e) => { const f = e.target.files[0]; e.target.value = ''; if (f) readFile(f); }} />
         </label>
         {fileName && <span className="muted" style={{ alignSelf: 'center' }}>{fileName}</span>}
       </div>
@@ -123,7 +125,7 @@ function ImportPanel({ onDone }) {
                 { key: 'name', label: 'Nama' },
                 { key: 'nik', label: 'NIK' },
                 { key: 'siteCode', label: 'Site' },
-                { key: 'category', label: 'Kategori' },
+                { key: 'category', label: 'Kategori', render: (r) => labelOf(r.category) },
                 { key: 'status', label: 'Hasil', render: (r) => r.errors.length ? <ul className="text-red" style={{ margin: 0, paddingLeft: 16 }}>{r.errors.map((e) => <li key={e}>{e}</li>)}</ul> : r.duplicate ? <span className="text-orange">Sudah terdaftar ({r.duplicate}) — dilewati</span> : <span className="text-green">OK{r.warnings?.length ? <span className="text-orange"> — {r.warnings.join(' ')}</span> : null}</span> },
               ]} />
           </div>
