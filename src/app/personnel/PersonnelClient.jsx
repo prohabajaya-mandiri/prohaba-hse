@@ -7,12 +7,13 @@ import { Badge, DataTable, FilterBar, Modal, Pager, useSubmit } from '@/componen
 import { useDialog } from '@/components/DialogProvider';
 import { categoriesFor, EMPLOYMENT_TYPES, INACTIVE_STATUSES, readImportGrid, WORK_STATUSES } from '@/lib/domain/personnel';
 import { formatDate } from '@/lib/dates';
+import { HEALTH_LABELS } from '@/lib/domain/workforce';
 import { labelOf } from '@/lib/labels';
 import ExportPanel from './ExportPanel';
 import PersonnelForm, { EMPTY_PERSONNEL } from './PersonnelForm';
 import SyncPanel from './SyncPanel';
 
-export default function PersonnelClient({ view, siteId, sites, rows, total, page, canEdit, canEmployment, identityLater, sync }) {
+export default function PersonnelClient({ view, siteId, sites, rows, total, page, canEdit, canEmployment, identityLater, sync, monitor }) {
   const router = useRouter();
   const params = useSearchParams();
   const [adding, setAdding] = useState(false);
@@ -40,6 +41,7 @@ export default function PersonnelClient({ view, siteId, sites, rows, total, page
         {canEdit && !archived && <button className="btn btn-outline" onClick={() => setImporting(true)}><Upload size={16} /> Import Excel</button>}
         {canEdit && !archived && <button className="btn btn-primary" onClick={() => setAdding(true)}><UserPlus size={16} /> Tambah</button>}
       </FilterBar>
+      {monitor}
 
       <div className="card">
         <DataTable
@@ -54,7 +56,7 @@ export default function PersonnelClient({ view, siteId, sites, rows, total, page
             { key: 'employmentType', label: 'Kepegawaian', render: (p) => (<div><Badge value={p.employmentType} />{p.employmentType === 'PKWT' && p.contractEndDate && <div className="muted">s/d {formatDate(p.contractEndDate)}</div>}</div>) },
             { key: 'tenure', label: 'Masa kerja', render: (p) => p.tenure ?? '-' },
             { key: 'workStatus', label: 'Status kerja', render: (p) => <Badge value={p.workStatus} /> },
-            { key: 'fitness', label: 'Kesehatan', render: (p) => <Badge value={p.fitness} /> },
+            { key: 'fitness', label: 'Kesehatan', render: (p) => <Badge value={p.fitness} label={HEALTH_LABELS[p.fitness]} /> },
             { key: 'permitEnd', label: 'Permit s/d', render: (p) => formatDate(p.permitEnd) },
           ]}
         />

@@ -20,8 +20,8 @@ export default async function PersonnelDetailPage({ params, searchParams }) {
   const [sites, flow] = await Promise.all([scopedSites(user), personWorkforce(user, id)]);
   // Kembali ke daftar asal beserta filternya; dari menu lain, ke daftar tempat orang ini berada.
   const { dari } = await searchParams;
-  const list = flow ? (flow.isFormer ? 'tab=arsip' : flow.group === 'CALON' ? 'tab=calon' : person.category === 'STAFF' ? 'tab=staff' : 'tab=manpower') : '';
-  const back = `/personnel?${new URLSearchParams(typeof dari === 'string' ? dari : `siteId=${person.currentSiteId ?? ''}${list && '&' + list}`)}`;
+  const list = flow?.isFormer ? 'tab=arsip' : '';
+  const back = `/personnel?${new URLSearchParams(typeof dari === 'string' ? dari : flow?.group === 'CALON' && !flow.isFormer ? 'pantau=calon' : `siteId=${person.currentSiteId ?? ''}${list && '&' + list}`)}`;
   return (
     <AppLayout title={person.name} subtitle={`${person.nip ? `NIP ${person.nip} · ` : ''}${person.position} · ${person.currentSite?.code ?? '-'}`} user={user}>
       <PersonnelDetail person={person} flow={flow} back={back} sites={sites} canEdit={canWrite(user.role, 'personnel')} canEmployment={canSetEmployment(user)} canRequestMutation={canWrite(user.role, 'placements')} canCorrectPlacement={canCorrectPlacement(user)} />

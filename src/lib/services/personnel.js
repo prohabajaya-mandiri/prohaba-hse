@@ -9,6 +9,7 @@ import { usesNrp } from '../domain/nrp.js';
 import { BLOOD_TYPES, BORONGAN_TYPES, CATEGORIES, categoriesFor, categoryAllowed, CATEGORY_LABELS, identityMayFollow, nameKey, normalizeCategory, personName, EMPLOYMENT_TYPES, INACTIVE_STATUSES, MARITAL, WORK_STATUSES, mapImportRow, normalizeImportRow, tenure } from '../domain/personnel.js';
 import { buildPersonnelTemplate } from '../domain/personnel-template.js';
 import { fitness } from '../domain/mcu.js';
+import { healthOf } from '../domain/workforce.js';
 import { getSetting } from '../settings.js';
 import { bankAccount as parseBankAccount, bool, choice, ensure, InputError, nik as parseNik, nip as parseNip, nrp as parseNrp, npwp as parseNpwp, object, optionalChoice, optionalDate, optionalId, text } from '../validation.js';
 import { attachFiles, requireSite, scopedPersonnel, siteExists } from './common.js';
@@ -268,7 +269,7 @@ export async function listPersonnel(user, f, { skip = 0, take = 50 } = {}) {
         foreman: { select: { name: true } },
         mcus: { where: { isLatest: true }, take: 1, select: { result: true, validUntil: true, fuDueDate: true } },
         permits: { where: { revokedAt: null }, orderBy: { endDate: 'desc' }, take: 1, select: { endDate: true, number: true } },
-        permitMonitor: MONITOR_PERMIT,
+        permitMonitor: { select: { ...MONITOR_PERMIT.select, condition: true, mcuState: true } },
       },
     }),
     prisma.personnel.count({ where }),
@@ -280,7 +281,8 @@ export async function listPersonnel(user, f, { skip = 0, take = 50 } = {}) {
       ...p, permitMonitor: undefined,
       nik: maskNik(p.nikLast4),
       siteName: p.currentSite ? `${p.currentSite.code}` : '-',
-      fitness: fitness(p.mcus[0], now),
+      // Hasil MCU Tabang dari spreadsheet pantauan dipakai selama belum ada MCU di aplikasi.
+      fitness: p.mcus[0] || !usesNrp(p.currentSite?.code) ? fitness(p.mcus[0], now) : healthOf(p.permitMonitor),
       permitEnd: currentPermitEnd(p),
       tenure: tenure(p.startDate, tenureEnd(p, now))?.label ?? null,
     })),
